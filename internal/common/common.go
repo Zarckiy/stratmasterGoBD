@@ -3,17 +3,24 @@ package common
 import "fmt"
 
 // generateURL генерирует URL для запроса в зависимости от флага.
-// флаги могут быть: nodes, staff, gas
-// nodes - для узлов
-// staff - для персонала
-// gas - для газа
-//
-// oneNodeHistory - для истории 1 узла через запятую указываются:
-// id узла, дата начала(должна соответствовать дате прошлого запуска если есть), дата на сейчас,
-// кол-во страниц,
-// если есть необходимость то указать кол-во записей обработки в одном цикле
-//
-// nodesAdmin - для выборки всех узлов из админки
+// флаги могут быть:
+//  nodes - для узлов
+//  staff - для персонала
+//  gas - для газа
+//  oneNodeHistory - для истории 1 узла через запятую указываются:
+//   1 - id узла,
+//   2 - дата начала(должна соответствовать дате прошлого запуска если есть),
+//   3 - дата на сейчас,
+//   4 - кол-во страниц,
+//   5 - кол-во строк на странице
+//  nodesAdmin - для выборки всех узлов из админки
+//  lampFromAdmin для выбора всех меток из админки
+//  lampHistoryFromMap - для истории меток из мапы через запятую указываются доп параметры:
+//   1 - id метки,
+//   2 - дата начала поиска,
+//   3 - дата окончания поиска,
+//   4 - страница,
+//   5 - кол-во строк на странице
 // TODO определить эндпоинт для газа и персонала
 func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...string) (string, error) {
 	firstUrl := "http://"
@@ -36,11 +43,13 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 			return "", fmt.Errorf("необходимо указать id узла, дату начала, дату окончания и кол-во записей обработки в одном цикле")
 		}
 		//http://map.minepass.rpm/api/v1/history/tag?sna=30262&ts_from=1743620400000&ts_to=1743706799000&size=200&page=1
+
+		//TODO по результату ответа от Володи сформировать правильный URL c использованием firstUrl
 	case "lampFromAdmin":
 		return firstUrl + "adminapi." + url + "/v1/api/net-object", nil
 	case "lampHistoryFromMap":
 		if len(optionalParams) > 0 {
-			return firstUrl + "map." + url + "/api/v1/history/hb?sna=" + optionalParams[0] + "&timestampFrom=" + optionalParams[1] + "&timestampTo=" + optionalParams[2] + "&page=" + optionalParams[3] + "&size=" + optionalParams[4], nil
+			return firstUrl + "map." + url + "/api/v1/history/tag?sna=" + optionalParams[0] + "&ts_from=" + optionalParams[1] + "&ts_to=" + optionalParams[2] + "&size=" + optionalParams[4] + "&page=" + optionalParams[3], nil
 		} else {
 			return "", fmt.Errorf("необходимо указать id метки, дату начала, дату окончания и кол-во записей обработки в одном цикле")
 		}

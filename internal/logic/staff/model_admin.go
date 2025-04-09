@@ -1,6 +1,6 @@
 package staff
 
-type Response struct {
+type ResponseLampAdmin struct {
 	StatusCode int    `json:"statusCode"`
 	Message    string `json:"message"`
 	Body       []Body `json:"body"`

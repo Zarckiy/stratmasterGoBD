@@ -102,6 +102,34 @@ func TestGenerateURL(t *testing.T) {
 			want:    "https://map.minepass.shdnk-1.erg.kz/api/v1/history/hb?sna=303331&timestampFrom=1661972400000&timestampTo=1739559540000&page=430&size=200",
 			wantErr: false,
 		},
+		{
+			name: "Нормальный тест для фонарей из админки ",
+			args: args{
+				url:            "minepass.rpm",
+				flag:           "lampFromAdmin",
+				flagHttps:      false,
+				optionalParams: []string{},
+			},
+			want:    "http://adminapi.minepass.rpm/v1/api/net-object",
+			wantErr: false,
+		},
+		{
+			name: "Нормальный тест для фонарей по одному из мапа ",
+			args: args{
+				url:       "minepass.rpm",
+				flag:      "lampHistoryFromMap",
+				flagHttps: false,
+				optionalParams: []string{
+					"30262",
+					"1743620400000",
+					"1743706740000",
+					"1",
+					"200",
+				},
+			},
+			want:    "http://map.minepass.rpm/api/v1/history/tag?sna=30262&ts_from=1743620400000&ts_to=1743706740000&size=200&page=1",
+			wantErr: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

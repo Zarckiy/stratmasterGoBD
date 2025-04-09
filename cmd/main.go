@@ -17,8 +17,11 @@ var apiClients []*api.APIClient
 var apiNodeResponses = make(map[string]*nodes.ResponseNode)
 var apiStaffResponses = make(map[string]*staff.RespStaff)
 var noda = make(map[string]*nodes.Nodes)
+
 var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хранения данных по узлам из админки MP
 var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
+var lampForNode *staff.StaffForDB
+var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 
 func main() {
 
@@ -67,12 +70,20 @@ func main() {
 	//получение данных для всех клиентов
 	getAllNodes(apiClients, log)
 
-	GetNodesBDBatTmp(database, log)
-	getAllNodesAdmin(apiClients, log)
-	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-	nodesAdminMy = nil
-	GetNodesBDBatTmp(database, log)
-
+	lampForNodeMAP, err = staff.CalculationLampForNode(apiClients[0], 30009, "1744027200000", "1744030740000")
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при расчете фонаря для узла", err.Error()))
+	} else {
+		log.Info("lampForNode: ", slog.String("Фонарь для узла", lampForNode.Name))
+	}
+	// fmt.Println("lampForNode: ", lampForNode)
+	// временнр ---
+	// GetNodesBDBatTmp(database, log)
+	// getAllNodesAdmin(apiClients, log)
+	// addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	// nodesAdminMy = nil
+	// GetNodesBDBatTmp(database, log)
+	//-----
 	// err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, log)
 	// if err != nil {
 	// 	log.Error("Error", slog.String("Ошибка при получении истории узла", err.Error()))
@@ -94,11 +105,11 @@ func main() {
 	// 	fmt.Println("key noda = ", key)
 	// 	val.NotWorkingNodesCFromA()
 	// }
-
+	//временно -----------
 	//сохранение данных в БД
-	saveNodes(database, log)
-	saveStaff(database, log)
-
+	// saveNodes(database, log)
+	// saveStaff(database, log)
+	//-----------
 	//временный код для вывода инфы по объектам
 	for key, node := range noda {
 		fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
@@ -132,28 +143,28 @@ func main() {
 
 	tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
 	defer tickerBat.Stop()
+	//временно ----
+	// go func() {
+	// 	maxRetries := 3
+	// 	for retries := 0; retries < maxRetries; retries++ {
+	// 		getAllNodesAdmin(apiClients, log)
+	// 		addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	// 		nodesAdminMy = nil
+	// 		GetNodesBDBatTmp(database, log)
+	// 		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
+	// 		if err != nil {
+	// 			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
+	// 			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
+	// 			continue
+	// 		}
+	// 		break // Выход из цикла, если ошибок нет
+	// 	}
 
-	go func() {
-		maxRetries := 3
-		for retries := 0; retries < maxRetries; retries++ {
-			getAllNodesAdmin(apiClients, log)
-			addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-			nodesAdminMy = nil
-			GetNodesBDBatTmp(database, log)
-			err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
-			if err != nil {
-				log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
-				time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
-				continue
-			}
-			break // Выход из цикла, если ошибок нет
-		}
-
-		if err != nil {
-			log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
-		}
-	}()
-
+	// 	if err != nil {
+	// 		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
+	// 	}
+	// }()
+	//------
 	go func() {
 		for range tickerToken.C {
 			getAllTokens(apiClients, log)
@@ -588,3 +599,5 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 		}
 	}
 }
+
+// func calcLampForNode (apcl *api.APIClient,)

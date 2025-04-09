@@ -22,7 +22,8 @@ func (s *RespStaff) NotLocation(*RespStaff) error {
 	return nil
 }
 
-// GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе
+// GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе для
+// подсчета меток не на связи
 func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 	resp := &RespStaff{}
 	var respBody []byte
@@ -65,5 +66,97 @@ func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 // func (s *RespStaff) GetLocOfNode(externalID int64) (*RespStaff, error){
 
 // }
+// getAllLampAdmin выбрать все метки из матадмина
+func (s *ResponseLampAdmin) getAllLampAdmin(apcl *api.APIClient) error {
+	// Получаем данные по всем меткам из матадмина
+	// Формируем URL для запроса
+	url, err := common.GenerateURL(apcl.URL, "lampFromAdmin", apcl.Https)
+	if err != nil {
+		return err
+	}
+	fmt.Println(url)
 
-//выбрать все метки из матадмина
+	// Отправляем GET-запрос на URL
+	respBody, err := api.MakeGetRequest(apcl, url)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(respBody, &s)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// getAllLampMapByID за определенное время для расчта нахждения под узлом
+func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string, tsFrom string, tsTo string, page string, size string) error {
+	// Получаем данные по всем меткам из матадмина
+	// Формируем URL запроса для формирования списка меток под узлом
+
+	url, err := common.GenerateURL(apcl.URL, "lampHistoryFromMap", apcl.Https, id, tsFrom, tsTo, page, size)
+	if err != nil {
+		return err
+	}
+	fmt.Println(url)
+
+	// Отправляем GET-запрос на URL
+	respBody, err := api.MakeGetRequest(apcl, url)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(respBody, &s)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo string) (lampListItem map[int]map[int]*ListItem, err error) {
+	log := logger.GetLogger()
+	// resp := &StaffForDB{}
+	// resp.Name = apcl.NameMine
+	lampAdmin := &ResponseLampAdmin{}
+	lampMap := &ResponseStaffHistory{}
+	lampListItem = make(map[int]map[int]*ListItem)
+	// lampMapArr := []*ResponseStaffHistory{}
+	err = lampAdmin.getAllLampAdmin(apcl)
+	if err != nil {
+		log.Error("Ошибка получения данных по меткам из админки: ", slog.String("error", err.Error()))
+		return nil, err
+	}
+	for _, val := range lampAdmin.Body {
+		if len(val.HumanNetObjects) > 0 {
+			err = lampMap.getAllLampMapByID(apcl, fmt.Sprint(val.SourceNodeAddress), tsFrom, tsTo, "1", "2000")
+			if err != nil {
+				log.Error("Ошибка получения данных по меткам из мапа: ", slog.String("error", err.Error()))
+			}
+
+			if len(lampMap.Data.List) > 0 {
+				fmt.Println(val.SourceNodeAddress)
+				i := 0
+				for _, valLampMap := range lampMap.Data.List {
+
+					for _, calcNodes := range valLampMap.CalcNodes {
+						if calcNodes == node {
+							fmt.Println("ID метки: ", val.SourceNodeAddress, " - ID узла: ", node, "Время:", valLampMap.Timestamp)
+
+							if lampListItem[val.SourceNodeAddress] == nil {
+								lampListItem[val.SourceNodeAddress] = make(map[int]*ListItem)
+							}
+
+							lampListItem[val.SourceNodeAddress][i] = &valLampMap
+							i++
+						}
+					}
+				}
+			}
+		}
+
+	}
+
+	return lampListItem, nil
+}
