@@ -1,0 +1,46 @@
+api_clients:
+#  - name: "vorkuta"
+#    adress: "minepass.vork.severstal.severstalgroup.com"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: true 
+#  - name: "vorgashor"
+#    adress: "minepass.vorg.severstal.severstalgroup.com"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: false
+#  - name: "koms"
+#    adress: "minepass1.koms.severstal.severstalgroup.com"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: false
+ - name: "rpm"
+   adress: "minepass.rpm"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false 
+ - name: "shdnk-1"
+   adress: "minepass.shdnk-1.erg.kz"
+   https: true  
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false 
+database:
+  name: "stratmaster"
+  host: "localhost"
+  port: 5432
+  user: "postgres"
+  password: "Str@t@S@f3ty"
+  driver: "postgres" #postgres или  mysql
+app:
+  log_level: "debug"
+  log_format: "text"
+  log_file: "stdout" #stdout для вывода в консоль
+  timeout : 1
+  timeout_token: 3
+  bat_volt: 47
+  time_for_bat: 1440 #в минутах период опроса по ЭП для проверки их замены

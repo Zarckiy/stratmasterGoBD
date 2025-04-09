@@ -1,0 +1,56 @@
+package config
+
+import (
+	"os"
+
+	"gopkg.in/yaml.v2"
+)
+
+type Config struct {
+	Api      []ApiConfig    `yaml:"api_clients"`
+	DataBase DataBaseConfig `yaml:"database"`
+	App      AppConfig      `yaml:"app"`
+}
+
+type DataBaseConfig struct {
+	DbName   string `yaml:"name"`
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+	Driver   string `yaml:"driver"`
+}
+
+type ApiConfig struct {
+	Name     string `yaml:"name"`
+	Adress   string `yaml:"adress"`
+	Https    bool   `yaml:"https"`
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+}
+
+type AppConfig struct {
+	LogLevel     string `yaml:"log_level"`
+	TimeOut      int    `yaml:"timeout"`
+	LogFormat    string `yaml:"log_format"`
+	LogFile      string `yaml:"log_file"`
+	BatVolt      int    `yaml:"bat_volt"`
+	TimeOutToken int    `yaml:"timeout_token"`
+	TimeOutBat   int    `yaml:"time_for_bat"`
+}
+
+func NewConfig(path string) (*Config, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	var cfg Config
+	decoder := yaml.NewDecoder(file)
+	if err := decoder.Decode(&cfg); err != nil {
+		return nil, err
+	}
+
+	return &cfg, nil
+}

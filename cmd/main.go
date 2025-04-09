@@ -1,0 +1,590 @@
+package main
+
+import (
+	"fmt"
+	"log/slog"
+	"stratmastergodb/internal/api"
+	"stratmastergodb/internal/config"
+	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/logger"
+	"stratmastergodb/internal/logic/nodes"
+	"stratmastergodb/internal/logic/staff"
+	"strconv"
+	"time"
+)
+
+var apiClients []*api.APIClient
+var apiNodeResponses = make(map[string]*nodes.ResponseNode)
+var apiStaffResponses = make(map[string]*staff.RespStaff)
+var noda = make(map[string]*nodes.Nodes)
+var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хранения данных по узлам из админки MP
+var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
+
+func main() {
+
+	//инициализация конфига
+	cfg, err := config.NewConfig("config/config.yaml")
+	if err != nil {
+		panic(err)
+
+	}
+
+	//инициализация логгера
+	err = logger.Init(cfg.App.LogLevel, cfg.App.LogFormat, cfg.App.LogFile)
+	if err != nil {
+		panic(err)
+	}
+	log := logger.GetLogger()
+
+	log.Info("Запуск приложения")
+	fmt.Println("timenow:\n", time.Now())
+
+	//инициализация клиентов из конфига
+	for _, client := range cfg.Api {
+		apiClient := api.NewAPIClient(client.Name, client.Adress, client.User, client.Password, client.Https)
+		apiClients = append(apiClients, apiClient)
+	}
+
+	//инициализация БД
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", cfg.DataBase.Host, cfg.DataBase.Port, cfg.DataBase.User, cfg.DataBase.Password, cfg.DataBase.DbName)
+	database, err := db.NewSQLDatabase(cfg.DataBase.Driver, dsn)
+
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при подключении к БД ", err.Error()))
+	}
+	//defer database.Close()
+
+	// // Проверка подключения к базе данных
+	// err = database.Ping()
+	// if err != nil {
+	//     log.Error("Error", slog.String("Ошибка при проверке подключения к БД ", err.Error()))
+	//     return
+	// }
+	// log.Info("Успешное подключение к базе данных")
+
+	//Получение токенов на всех клиентов объявленных в конфиге
+	getAllTokens(apiClients, log)
+	//получение данных для всех клиентов
+	getAllNodes(apiClients, log)
+
+	GetNodesBDBatTmp(database, log)
+	getAllNodesAdmin(apiClients, log)
+	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	nodesAdminMy = nil
+	GetNodesBDBatTmp(database, log)
+
+	// err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, log)
+	// if err != nil {
+	// 	log.Error("Error", slog.String("Ошибка при получении истории узла", err.Error()))
+	// }
+
+	// }
+	//saveNodesAdmin(database, log)
+	//получение данных по персоналу
+	getAllStaff(apiClients, log)
+
+	//fmt.Println("apiResponses:\n", apiResponses)
+	//fmt.Println("apiResponses[0]:\n", apiResponses[0])
+	//внесение полученных данных клиента (токен время для токена)
+
+	//stafOne := make
+	// форматирование узлов и распределение их по категориям и объектам
+
+	// for key, val := range noda {
+	// 	fmt.Println("key noda = ", key)
+	// 	val.NotWorkingNodesCFromA()
+	// }
+
+	//сохранение данных в БД
+	saveNodes(database, log)
+	saveStaff(database, log)
+
+	//временный код для вывода инфы по объектам
+	for key, node := range noda {
+		fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
+		fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
+		fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
+		fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
+		fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
+		// fmt.Printf()
+		// fmt.Println(node.NodeCBat25)
+		// fmt.Println(node.AforC)
+		// for key2, ac := range node.AforC {
+		// 	fmt.Println(key2)
+		// 	for _, ch := range ac {
+		// 		fmt.Printf(" ид: %d. время: %d, RSSI: %d, родитель: %d. \n", ch.SourceNodeAddress, ch.Heartbeat, ch.ParentRSSI, ch.RoutingParent)
+		// 	}
+		// 	fmt.Println()
+		// }
+		// for _, val := range apiStaffResponses {
+		// 	for _, val2 := range val.Data {
+		// 		fmt.Println(val2.FirstName, " ", val2.LastName)
+		// 	}
+		// }
+	}
+
+	// Создаем тикер, который будет срабатывать каждые n минут в зависимости от конфига поля app.timeout
+	ticker := time.NewTicker(time.Duration(cfg.App.TimeOut) * time.Minute)
+	defer ticker.Stop()
+
+	tickerToken := time.NewTicker(time.Duration(cfg.App.TimeOutToken) * time.Minute)
+	defer tickerToken.Stop()
+
+	tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
+	defer tickerBat.Stop()
+
+	go func() {
+		maxRetries := 3
+		for retries := 0; retries < maxRetries; retries++ {
+			getAllNodesAdmin(apiClients, log)
+			addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+			nodesAdminMy = nil
+			GetNodesBDBatTmp(database, log)
+			err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
+				time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
+				continue
+			}
+			break // Выход из цикла, если ошибок нет
+		}
+
+		if err != nil {
+			log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
+		}
+	}()
+
+	go func() {
+		for range tickerToken.C {
+			getAllTokens(apiClients, log)
+		}
+	}()
+	// Запускаем горутину для выполнения функций по таймеру
+	go func() {
+		for range ticker.C {
+			//getAllTokens(apiClients, log)
+			getAllNodes(apiClients, log)
+			getAllStaff(apiClients, log)
+			saveNodes(database, log)
+			for key, val := range noda {
+				fmt.Println("key noda = ", key)
+				val.NotWorkingNodesCFromA()
+			}
+
+			for key, node := range noda {
+				fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
+				fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
+				fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
+				fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
+				fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
+				fmt.Printf("noda[%s].ЭП: %d\n", key, len(node.NodeCBat))
+				fmt.Printf("noda[%s].ЭП255: %d\n", key, len(node.NodeCBat25))
+				//fmt.Println(node.NodeCBat)
+				fmt.Println(node.NodeCBat25)
+			}
+		}
+	}()
+
+	// Блокируем основной поток, чтобы программа не завершилась
+	select {}
+}
+
+// TODO: Переписать функцию executeTasks для получения данных по API
+func getAllTokens(apiClients []*api.APIClient, log *slog.Logger) {
+	for _, client := range apiClients {
+		err := client.GetToken()
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении токена для клиента ", client.NameMine))
+			log.Error("Error", slog.String("Ошибка при получении токена для клиента ", err.Error()))
+		}
+	}
+
+	fmt.Println("time.Now():\n", time.Now())
+}
+
+func getAllNodes(apiClients []*api.APIClient, log *slog.Logger) {
+	for _, apiClient := range apiClients {
+		apiResponse, err := nodes.GetDataNodes(apiClient)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента из getAllNodes ", err.Error()))
+		} else {
+			apiResponse.Name = apiClient.NameMine
+			apiNodeResponses[apiClient.NameMine] = apiResponse
+		}
+
+	}
+
+	for i, apiResponse := range apiNodeResponses {
+		noda[i] = &nodes.Nodes{}
+		noda[i].DistributeNodes(apiResponse, log)
+	}
+}
+
+func getAllStaff(apiClients []*api.APIClient, log *slog.Logger) {
+	for _, apiClient := range apiClients {
+		apiResponse, err := staff.GetDataStaff(apiClient)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+		} else {
+			apiResponse.Name = apiClient.NameMine
+			apiStaffResponses[apiClient.NameMine] = apiResponse
+		}
+
+	}
+}
+
+func saveNodes(db *db.SQLDatabase, log *slog.Logger) {
+	insertNodeNWCSQL := `
+    INSERT INTO info.nodes_c_nw_tmp (source_node_address, battery_voltage, battery_percent, 
+	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
+	parent_rssi, heartbeat, cc1110_version, pic_version, strata_source_node_address, 
+	name, net_object_dict_name, layer_id, layer_name, net_object_type, 	sector_name, 
+	surface_underground, mine_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `
+
+	insertNodeNWASQL := `
+    INSERT INTO info.nodes_a_nw_tmp (source_node_address, battery_voltage, battery_percent, 
+	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
+	parent_rssi, heartbeat, cc1110_version, pic_version, strata_source_node_address, 
+	name, net_object_dict_name, layer_id, layer_name, net_object_type, 	sector_name, 
+	surface_underground, mine_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `
+
+	insertNodeBatSQL := `
+    INSERT INTO info.nodes_bat_tmp (source_node_address, battery_voltage, battery_percent, 
+	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
+	parent_rssi, heartbeat, cc1110_version, pic_version, strata_source_node_address, 
+	name, net_object_dict_name, layer_id, layer_name, net_object_type, 	sector_name, 
+	surface_underground, mine_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `
+
+	insertNodeBat255SQL := `
+    INSERT INTO info.nodes_bat255_tmp (source_node_address, battery_voltage, battery_percent, 
+	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
+	parent_rssi, heartbeat, cc1110_version, pic_version, strata_source_node_address, 
+	name, net_object_dict_name, layer_id, layer_name, net_object_type, 	sector_name, 
+	surface_underground, mine_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `
+
+	insertNodeASQL := `
+   	INSERT INTO info.nodes_a_tmp (source_node_address, battery_voltage, battery_percent, 
+	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
+	parent_rssi, heartbeat, cc1110_version, pic_version, strata_source_node_address, 
+	name, net_object_dict_name, layer_id, layer_name, net_object_type, 	sector_name, 
+	surface_underground, mine_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `
+
+	//очистка временных таблиц для узлов
+	arrayTablesForTrunc := []string{"info.nodes_c_nw_tmp", "info.nodes_a_nw_tmp",
+		"info.nodes_bat_tmp", "info.nodes_bat255_tmp", "info.nodes_a_tmp"}
+	for _, val := range arrayTablesForTrunc {
+		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
+		_, err := db.Exec(truncTable)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при очистке таблицы узлов", err.Error()))
+		} else {
+			log.Info("Таблица узлов очищена " + val)
+		}
+	}
+
+	for name, node := range noda {
+		for _, node := range node.NotWorkingC {
+			sql, err := db.Query(insertNodeNWCSQL, node.SourceNodeAddress, node.BatteryVoltage,
+				node.BatteryPercent, node.RootNodeAddress, node.RoutingHopsCount,
+				node.TimingHopsCount, node.RoutingParent, node.TimingParent,
+				node.ParentRSSI, node.Heartbeat, node.CC1110Version,
+				node.PICVersion, node.StrataSourceNodeAddress, node.Name,
+				node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+				node.Surface_underground, name)
+
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NotWorkingC", err.Error()))
+			} else {
+				// log.Info("Узел сохранен в БД таблица info.nodes_c_nw_tmp: " + strconv.Itoa(node.SourceNodeAddress))
+				sql.Close()
+			}
+
+		}
+		for _, node := range node.NotWorkingA {
+			sql, err := db.Query(insertNodeNWASQL, node.SourceNodeAddress, node.BatteryVoltage,
+				node.BatteryPercent, node.RootNodeAddress, node.RoutingHopsCount,
+				node.TimingHopsCount, node.RoutingParent, node.TimingParent,
+				node.ParentRSSI, node.Heartbeat, node.CC1110Version,
+				node.PICVersion, node.StrataSourceNodeAddress, node.Name,
+				node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+				node.Surface_underground, name)
+
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NotWorkingA", err.Error()))
+			} else {
+				// log.Info("Узел сохранен в БД info.nodes_a_nw_tmp " + strconv.Itoa(node.SourceNodeAddress))
+				sql.Close()
+			}
+		}
+		for _, node := range node.NodeCBat {
+			sql, err := db.Query(insertNodeBatSQL, node.SourceNodeAddress, node.BatteryVoltage,
+				node.BatteryPercent, node.RootNodeAddress, node.RoutingHopsCount,
+				node.TimingHopsCount, node.RoutingParent, node.TimingParent,
+				node.ParentRSSI, node.Heartbeat, node.CC1110Version,
+				node.PICVersion, node.StrataSourceNodeAddress, node.Name,
+				node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+				node.Surface_underground, name)
+
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat", err.Error()))
+			} else {
+				// log.Info("Узел сохранен в БД info.nodes_bat_tmp: " + strconv.Itoa(node.SourceNodeAddress))
+				sql.Close()
+			}
+		}
+		for _, node := range node.NodeCBat25 {
+			sql, err := db.Query(insertNodeBat255SQL, node.SourceNodeAddress, node.BatteryVoltage,
+				node.BatteryPercent, node.RootNodeAddress, node.RoutingHopsCount,
+				node.TimingHopsCount, node.RoutingParent, node.TimingParent,
+				node.ParentRSSI, node.Heartbeat, node.CC1110Version,
+				node.PICVersion, node.StrataSourceNodeAddress, node.Name,
+				node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+				node.Surface_underground, name)
+
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat25", err.Error()))
+			} else {
+				// log.Info("Узел сохранен в БД info.nodes_bat255_tmp: " + strconv.Itoa(node.SourceNodeAddress))
+				sql.Close()
+			}
+		}
+		for _, node := range node.NodeA {
+			sql, err := db.Query(insertNodeASQL, node.SourceNodeAddress, node.BatteryVoltage,
+				node.BatteryPercent, node.RootNodeAddress, node.RoutingHopsCount,
+				node.TimingHopsCount, node.RoutingParent, node.TimingParent,
+				node.ParentRSSI, node.Heartbeat, node.CC1110Version,
+				node.PICVersion, node.StrataSourceNodeAddress, node.Name,
+				node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+				node.Surface_underground, name)
+
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при сохранении узла в БД info.nodes_a_tmp", err.Error()))
+			} else {
+				// log.Info("Узел сохранен в БД info.nodes_a_tmp: " + strconv.Itoa(node.SourceNodeAddress))
+				sql.Close()
+			}
+		}
+	}
+
+	// sql.Close()
+	// for name, apiResponse := range apiNodeResponses {
+	// 	for _, node := range apiResponse.Data {
+	// 		// var id int
+	// 		sql, err := db.Query(insertNodeSQL, node.Source_node_address, node.LastData.BatteryVoltage,
+	// 			node.LastData.BatteryPercent, node.LastData.RootNodeAddress, node.LastData.RoutingHopsCount,
+	// 			node.LastData.TimingHopsCount, node.LastData.RoutingParent, node.LastData.TimingParent,
+	// 			node.LastData.ParentRSSI, node.LastData.Heartbeat, node.LastData.CC1110Version,
+	// 			node.LastData.PICVersion, node.Strata_source_node_address, node.Name,
+	// 			node.Net_object_dict_name, node.Layer_id, node.Layer_name, node.Net_object_type, node.Sector_name,
+	// 			node.Surface_underground, name)
+	// 		if err != nil {
+	// 			log.Error("Error", slog.String("Ошибка при сохранении узла в БД", err.Error()))
+	// 		} else {
+	// 			// sql.Scan()
+	// 			log.Info("Узел сохранен в БД")
+	// 			// fmt.Println(sql)
+	// 		}
+	// 		sql.Close()
+	// 	}
+	// }
+}
+
+func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
+
+	// insertStaffSQL := `
+	// 	INSERT INTO info.all_nodes_c_first_time (source_node_address,net_object_type,mine_name,createddate,note)
+	// 	VALUES ($1,$2,$3,$4,$5)
+	// `
+
+	// INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
+	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
+	dateNow := time.Now().UnixMilli()
+
+	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
+	 		VALUES ($1,$2,$3,$4,$5,$6,$7)`
+
+	arrayTablesForTrunc := []string{"info.staff_not_location"}
+	for _, val := range arrayTablesForTrunc {
+		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
+		_, err := db.Exec(truncTable)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при очистке таблицы персонала", err.Error()))
+		} else {
+			log.Info("Таблица персонала очищена" + val)
+		}
+	}
+
+	for name, staff := range apiStaffResponses {
+		// log.Info("name: ", slog.String("name", name))
+		// staff.NotLocation(staff)
+
+		for _, val := range staff.Data {
+			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
+				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
+				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name)
+
+				if err != nil {
+					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
+				} else {
+					// log.Info("Фонарь сохранен в БД")
+					sql.Close()
+				}
+
+			}
+		}
+	}
+}
+
+// getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
+func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger) {
+	for _, apiClient := range apiClient {
+		resp, err := nodes.GetNodesAdminMP(apiClient)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+		} else {
+			resp.Name = apiClient.NameMine
+			nodesAdmin[apiClient.NameMine] = resp
+			fmt.Println("nodesAdmin: ", nodesAdmin)
+		}
+	}
+}
+
+// GetNodesBDBatTmp предназначена для получения данных по узлам из БД из таблицы со временными данными по ЭП
+func GetNodesBDBatTmp(db *db.SQLDatabase, log *slog.Logger) {
+	log.Info("Получение данных по узлам из базы данных")
+	sql := `SELECT 
+	source_node_address,
+	first_date,
+	bat_valot_first,
+	second_date,
+	bat_valot_second,
+	not_work_time,
+	mine_name,
+	calc_date,
+	note
+	FROM info.nodes_bats_tmp`
+	rows, err := db.Query(sql)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при получении данных из БД", err.Error()))
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var nodeAdmin nodes.NodesAdminDBBat
+		err := rows.Scan(&nodeAdmin.SourceNodeAddress,
+			&nodeAdmin.FirstDate,
+			&nodeAdmin.BatVolFirst,
+			&nodeAdmin.SecondDate,
+			&nodeAdmin.BatVolSecond,
+			&nodeAdmin.NotWorkTime,
+			&nodeAdmin.MineName,
+			&nodeAdmin.CalcDate,
+			&nodeAdmin.Note,
+		)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при сканировании строки", err.Error()))
+			continue
+		}
+		nodesAdminMy = append(nodesAdminMy, &nodeAdmin)
+	}
+
+	if err = rows.Err(); err != nil {
+		log.Error("Error", slog.String("Ошибка при обработке строк", err.Error()))
+	}
+}
+
+// addNodesToBD предназначена для добавления узлов во временную таблицу для расчета разрядки ЭП
+func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.RespNodeAdmin, db *db.SQLDatabase, log *slog.Logger) {
+	log.Info("начало расчета узлов")
+	defer log.Info("конец расчета узлов")
+	layout := time.RFC3339
+	//var nodes NodesAdminDBBat
+	//сравниваем список узлов из админки МП и таблицы с узлами БД
+	//если узел есть в БД то удаляем его из списка узлов в БД
+	for _, nodeAPI := range nodesApi {
+		for _, nodeData := range nodeAPI.Data {
+			if len(nodeData.NetworkObjectState) > 0 {
+				if nodeData.NetworkObjectState[0].ObjectType == "POINT_C" {
+					//log.Info(fmt.Sprintf("SourceNodeAddress: %d", nodeData.SourceNodeAddress))
+					if nodesDB != nil {
+						nodeExist := false
+						for _, nodeDB := range nodesDB {
+							if nodeDB.SourceNodeAddress == nodeData.SourceNodeAddress {
+								nodeExist = true
+								break
+							}
+						}
+						if !nodeExist {
+							// log.Info("добавляем узел в переменную nodes")
+							// Преобразование строки даты и времени в формат Unix
+							firstDate, err := time.Parse(layout, nodeData.CreatedDate)
+							if err != nil {
+								log.Error("Error", slog.String("Ошибка при парсинге даты", err.Error()))
+								continue
+							}
+
+							insertNodeAdminSQL := `INSERT INTO info.nodes_bats_tmp (
+					source_node_address,
+					first_date,
+					mine_name)
+						 VALUES ($1,$2,$3)
+					`
+
+							sql, err := db.Query(insertNodeAdminSQL,
+								nodeData.SourceNodeAddress,
+								firstDate.Unix()*1000,
+								nodeAPI.Name,
+							)
+							if err != nil {
+								log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat25", err.Error()))
+							} else {
+								// log.Info("Узел сохранен в БД")
+								sql.Close()
+							}
+						}
+
+					} else {
+						// log.Info("добавляем узел в БД")
+
+						// Преобразование строки даты и времени в формат Unix
+						firstDate, err := time.Parse(layout, nodeData.CreatedDate)
+						if err != nil {
+							log.Error("Error", slog.String("Ошибка при парсинге даты", err.Error()))
+							continue
+						}
+
+						insertNodeAdminSQL := `INSERT INTO info.nodes_bats_tmp (
+							source_node_address,
+							first_date,
+							mine_name)
+								 VALUES ($1,$2,$3)
+							`
+
+						sql, err := db.Query(insertNodeAdminSQL,
+							nodeData.SourceNodeAddress,
+							firstDate.Unix()*1000,
+							nodeAPI.Name,
+						)
+						if err != nil {
+							log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat25", err.Error()))
+						} else {
+							// log.Info("Узел сохранен в БД")
+							sql.Close()
+						}
+					}
+				}
+			}
+		}
+	}
+}

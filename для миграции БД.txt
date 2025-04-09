@@ -1,0 +1,255 @@
+CREATE TABLE info.nodes_c_nw_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_c_nw_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_c_nw_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_c_nw_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_c_nw_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_c_nw_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+
+CREATE TABLE info.nodes_a_nw_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_a_nw_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_a_nw_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_a_nw_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_a_nw_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_a_nw_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+
+
+CREATE TABLE info.nodes_bat_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_bat_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_bat_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_bat_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_bat_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_bat_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+
+CREATE TABLE info.nodes_bat255_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_bat255_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_bat255_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_bat255_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_bat255_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_bat255_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+CREATE TABLE info.nodes_c_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_c_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_c_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_c_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_c_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_c_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+CREATE TABLE info.nodes_a_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	battery_voltage int NULL,
+	battery_percent int NULL,
+	root_node_address int NULL,
+	routing_hops_count int NULL,
+	timing_hops_count int NULL,
+	routing_parent int NULL,
+	timing_parent int NULL,
+	parent_rssi int NULL,
+	heartbeat bigint NULL,
+	cc1110_version varchar NULL,
+	pic_version varchar NULL,
+	strata_source_node_address int NULL,
+	name varchar NULL,
+	net_object_dict_name varchar NULL,
+	layer_id int NULL,
+	layer_name varchar NULL,
+	net_object_type varchar NULL,
+	sector_name varchar NULL,
+	surface_underground varchar NULL,
+	mine_name varchar NULL,
+	CONSTRAINT nodes_a_tmp_pk PRIMARY KEY (id)
+);
+
+-- Column comments
+
+COMMENT ON COLUMN info.nodes_a_tmp.source_node_address IS 'id узла';
+COMMENT ON COLUMN info.nodes_a_tmp.root_node_address IS 'рут для этого узла';
+COMMENT ON COLUMN info.nodes_a_tmp.routing_hops_count IS 'количество прыжков маршрутизации';
+COMMENT ON COLUMN info.nodes_a_tmp.timing_hops_count IS 'количество прыжков синхронизации';
+
+-- таблица для хранения перечня узлов С с датой их первого появления в МП и указанием принадлежности к объекту если даты создания 
+-- будут отличаться заполняется поле note в котором длжно быть отображено новая дата и объект, если больще 1 то через точку с запятой
+
+CREATE TABLE info.all_nodes_c_first_time (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	net_object_type varchar NULL,
+	mine_name varchar NULL,
+	createdDate int8 NULL,
+	note varchar NULL,
+	CONSTRAINT all_nodes_c_first_pk PRIMARY KEY (source_node_address)
+);
+
+CREATE TABLE info.staff_not_location (
+	id serial NOT NULL,
+	tabel varchar NULL,
+	"name" varchar NULL,
+	"timestamp" int8 NULL,
+	strong_node int NULL,
+	string_node_name varchar NULL,
+	horizont varchar NULL,
+	"object" varchar NULL,
+	CONSTRAINT staff_not_location_pk PRIMARY KEY (id)
+);
+
+-- таблицы для ЭП
+CREATE TABLE info.nodes_bats_tmp (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	first_date int8 NULL,
+	bat_valot_first int NULL,
+	second_date int8 NULL,
+	bat_valot_second int NULL,
+	not_work_time int8 NULL,
+	mine_name varchar NULL,
+	calc_date int8 NULL,
+	note varchar NULL,
+	CONSTRAINT nodes_bats_tmp_pk PRIMARY KEY (id)
+);
+
+CREATE TABLE info.nodes_bats (
+	id serial NOT NULL,
+	source_node_address int NULL,
+	first_date int8 NULL,
+	bat_valot_first int NULL,
+	second_date int8 NULL,
+	bat_valot_second int NULL,
+	not_work_time int8 NULL,
+	mine_name varchar NULL,
+	calc_date int8 NULL,
+	note varchar NULL,
+	CONSTRAINT nodes_bats_pk PRIMARY KEY (id)
+);
