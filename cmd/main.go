@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"net/http"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/handlers"
 	"stratmastergodb/internal/logger"
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/staff"
@@ -20,7 +22,7 @@ var noda = make(map[string]*nodes.Nodes)
 
 var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хранения данных по узлам из админки MP
 var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
-var lampForNode *staff.StaffForDB
+// var lampForNode *staff.StaffForDB
 var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 
 func main() {
@@ -57,6 +59,7 @@ func main() {
 	}
 	//defer database.Close()
 
+	startAPP(database, log)
 	// // Проверка подключения к базе данных
 	// err = database.Ping()
 	// if err != nil {
@@ -64,75 +67,6 @@ func main() {
 	//     return
 	// }
 	// log.Info("Успешное подключение к базе данных")
-
-	//Получение токенов на всех клиентов объявленных в конфиге
-	getAllTokens(apiClients, log)
-	//получение данных для всех клиентов
-	getAllNodes(apiClients, log)
-
-	lampForNodeMAP, err = staff.CalculationLampForNode(apiClients[0], 30009, "1744027200000", "1744030740000")
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при расчете фонаря для узла", err.Error()))
-	} else {
-		log.Info("lampForNode: ", slog.String("Фонарь для узла", lampForNode.Name))
-	}
-	// fmt.Println("lampForNode: ", lampForNode)
-	// временнр ---
-	// GetNodesBDBatTmp(database, log)
-	// getAllNodesAdmin(apiClients, log)
-	// addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-	// nodesAdminMy = nil
-	// GetNodesBDBatTmp(database, log)
-	//-----
-	// err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, log)
-	// if err != nil {
-	// 	log.Error("Error", slog.String("Ошибка при получении истории узла", err.Error()))
-	// }
-
-	// }
-	//saveNodesAdmin(database, log)
-	//получение данных по персоналу
-	getAllStaff(apiClients, log)
-
-	//fmt.Println("apiResponses:\n", apiResponses)
-	//fmt.Println("apiResponses[0]:\n", apiResponses[0])
-	//внесение полученных данных клиента (токен время для токена)
-
-	//stafOne := make
-	// форматирование узлов и распределение их по категориям и объектам
-
-	// for key, val := range noda {
-	// 	fmt.Println("key noda = ", key)
-	// 	val.NotWorkingNodesCFromA()
-	// }
-	//временно -----------
-	//сохранение данных в БД
-	// saveNodes(database, log)
-	// saveStaff(database, log)
-	//-----------
-	//временный код для вывода инфы по объектам
-	for key, node := range noda {
-		fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
-		fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
-		fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
-		fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
-		fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
-		// fmt.Printf()
-		// fmt.Println(node.NodeCBat25)
-		// fmt.Println(node.AforC)
-		// for key2, ac := range node.AforC {
-		// 	fmt.Println(key2)
-		// 	for _, ch := range ac {
-		// 		fmt.Printf(" ид: %d. время: %d, RSSI: %d, родитель: %d. \n", ch.SourceNodeAddress, ch.Heartbeat, ch.ParentRSSI, ch.RoutingParent)
-		// 	}
-		// 	fmt.Println()
-		// }
-		// for _, val := range apiStaffResponses {
-		// 	for _, val2 := range val.Data {
-		// 		fmt.Println(val2.FirstName, " ", val2.LastName)
-		// 	}
-		// }
-	}
 
 	// Создаем тикер, который будет срабатывать каждые n минут в зависимости от конфига поля app.timeout
 	ticker := time.NewTicker(time.Duration(cfg.App.TimeOut) * time.Minute)
@@ -143,27 +77,31 @@ func main() {
 
 	tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
 	defer tickerBat.Stop()
-	//временно ----
-	// go func() {
-	// 	maxRetries := 3
-	// 	for retries := 0; retries < maxRetries; retries++ {
-	// 		getAllNodesAdmin(apiClients, log)
-	// 		addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-	// 		nodesAdminMy = nil
-	// 		GetNodesBDBatTmp(database, log)
-	// 		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
-	// 		if err != nil {
-	// 			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
-	// 			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
-	// 			continue
-	// 		}
-	// 		break // Выход из цикла, если ошибок нет
-	// 	}
 
-	// 	if err != nil {
-	// 		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
-	// 	}
-	// }()
+	//временно ----
+	go func() {
+		for range tickerBat.C {
+			maxRetries := 3
+			for retries := 0; retries < maxRetries; retries++ {
+				getAllNodesAdmin(apiClients, log)
+				addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+				nodesAdminMy = nil
+				GetNodesBDBatTmp(database, log)
+				err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
+				if err != nil {
+					log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
+					time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
+					continue
+				}
+				break // Выход из цикла, если ошибок нет
+			}
+
+			if err != nil {
+				log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
+			}
+		}
+
+	}()
 	//------
 	go func() {
 		for range tickerToken.C {
@@ -196,6 +134,17 @@ func main() {
 		}
 	}()
 
+	// Регистрация маршрутов
+	http.HandleFunc("/api/v1/lampForNode", func(w http.ResponseWriter, r *http.Request) {
+		handlers.CalculationHandler(apiClients[0], log, w, r) // Передаем первый API клиент и логгер
+	})
+
+	// Запуск HTTP-сервера
+	port := cfg.App.Port
+	log.Info("Сервер запущен на порту " + strconv.Itoa(port))
+	if err := http.ListenAndServe(":"+strconv.Itoa(port), nil); err != nil {
+		log.Error("Error", slog.String("Ошибка при запуске HTTP-сервера", err.Error()))
+	}
 	// Блокируем основной поток, чтобы программа не завершилась
 	select {}
 }
@@ -600,4 +549,69 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 	}
 }
 
-// func calcLampForNode (apcl *api.APIClient,)
+func startAPP(database *db.SQLDatabase, log *slog.Logger) {
+
+	//Получение токенов на всех клиентов объявленных в конфиге
+	getAllTokens(apiClients, log)
+	//получение данных для всех клиентов
+	getAllNodes(apiClients, log)
+
+	// fmt.Println("lampForNode: ", lampForNode)
+	// временнр ---
+	GetNodesBDBatTmp(database, log)
+	getAllNodesAdmin(apiClients, log)
+	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	nodesAdminMy = nil
+	GetNodesBDBatTmp(database, log)
+	//-----
+	// err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, log)
+	// if err != nil {
+	// 	log.Error("Error", slog.String("Ошибка при получении истории узла", err.Error()))
+	// }
+
+	// }
+	//saveNodesAdmin(database, log)
+	//получение данных по персоналу
+	getAllStaff(apiClients, log)
+
+	//fmt.Println("apiResponses:\n", apiResponses)
+	//fmt.Println("apiResponses[0]:\n", apiResponses[0])
+	//внесение полученных данных клиента (токен время для токена)
+
+	//stafOne := make
+	// форматирование узлов и распределение их по категориям и объектам
+
+	// for key, val := range noda {
+	// 	fmt.Println("key noda = ", key)
+	// 	val.NotWorkingNodesCFromA()
+	// }
+	//временно -----------
+	//сохранение данных в БД
+	saveNodes(database, log)
+	saveStaff(database, log)
+	//-----------
+	//временный код для вывода инфы по объектам
+	for key, node := range noda {
+		fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
+		fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
+		fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
+		fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
+		fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
+		// fmt.Printf()
+		// fmt.Println(node.NodeCBat25)
+		// fmt.Println(node.AforC)
+		// for key2, ac := range node.AforC {
+		// 	fmt.Println(key2)
+		// 	for _, ch := range ac {
+		// 		fmt.Printf(" ид: %d. время: %d, RSSI: %d, родитель: %d. \n", ch.SourceNodeAddress, ch.Heartbeat, ch.ParentRSSI, ch.RoutingParent)
+		// 	}
+		// 	fmt.Println()
+		// }
+		// for _, val := range apiStaffResponses {
+		// 	for _, val2 := range val.Data {
+		// 		fmt.Println(val2.FirstName, " ", val2.LastName)
+		// 	}
+		// }
+	}
+
+}

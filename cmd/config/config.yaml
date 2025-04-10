@@ -37,6 +37,7 @@ database:
   password: "Str@t@S@f3ty"
   driver: "postgres" #postgres или  mysql
 app:
+  port: 8080
   log_level: "debug"
   log_format: "text"
   log_file: "stdout" #stdout для вывода в консоль
