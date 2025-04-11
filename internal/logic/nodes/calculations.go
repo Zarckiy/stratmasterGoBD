@@ -1,13 +1,10 @@
 package nodes
 
 import (
-	"crypto/tls"
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
-	"net/http"
 	"slices"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
@@ -128,41 +125,46 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 			return nil, err
 		}
 		// log.Info(url)
-		req, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			return nil, err
-		}
+		// req, err := http.NewRequest("GET", url, nil)
+		// if err != nil {
+		// 	return nil, err
+		// }
 
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Accept", "application/json")
-		req.Header.Add("Authorization", "Bearer "+apcl.Token)
+		// req.Header.Set("Content-Type", "application/json")
+		// req.Header.Set("Accept", "application/json")
+		// req.Header.Add("Authorization", "Bearer "+apcl.Token)
 
-		client := &http.Client{
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-			},
-		}
-		response, err := client.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		defer response.Body.Close()
+		// client := &http.Client{
+		// 	Transport: &http.Transport{
+		// 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		// 	},
+		// }
+		// response, err := client.Do(req)
+		// if err != nil {
+		// 	return nil, err
+		// }
+		// defer response.Body.Close()
 
-		// Проверка кода ответа
-		if response.StatusCode != http.StatusOK {
-			if response.StatusCode == http.StatusUnauthorized {
-				return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
-			}
-			return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
-		}
+		// // Проверка кода ответа
+		// if response.StatusCode != http.StatusOK {
+		// 	if response.StatusCode == http.StatusUnauthorized {
+		// 		return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
+		// 	}
+		// 	return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
+		// }
 
-		// Читаем и декодируем JSON-ответ
+		// // Читаем и декодируем JSON-ответ
 
-		respBody, err := io.ReadAll(response.Body)
-		if err != nil {
-			return nil, err
-		}
+		// respBody, err := io.ReadAll(response.Body)
+		// if err != nil {
+		// 	return nil, err
+		// }
 		//fmt.Println(string(respBody))
+
+		respBody, err := api.MakeGetRequest(apcl, url)
+		if err != nil {
+			return nil, err
+		}
 		err = json.Unmarshal(respBody, &resp)
 		if err != nil {
 			return nil, err
@@ -181,49 +183,54 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 // возвращает структуру NodesAdmin и ошибку
 func GetNodesAdminMP(apcl *api.APIClient) (*RespNodeAdmin, error) {
 	resp := &RespNodeAdmin{}
-	var log = logger.GetLogger()
-	log.Info("начало получения данных по узлам из админки")
+	// var log = logger.GetLogger()
+	// log.Info("начало получения данных по узлам из админки")
 	if apcl.Token != "" {
 		url, err := common.GenerateURL(apcl.URL, "nodesAdmin", apcl.Https)
 		if err != nil {
 			return nil, err
 		}
-		log.Info(url)
-		req, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			return nil, err
-		}
+		// 	log.Info(url)
+		// 	req, err := http.NewRequest("GET", url, nil)
+		// 	if err != nil {
+		// 		return nil, err
+		// 	}
 
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Accept", "application/json")
-		req.Header.Add("Authorization", "Bearer "+apcl.Token)
+		// 	req.Header.Set("Content-Type", "application/json")
+		// 	req.Header.Set("Accept", "application/json")
+		// 	req.Header.Add("Authorization", "Bearer "+apcl.Token)
 
-		client := &http.Client{
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-			},
-		}
-		response, err := client.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		defer response.Body.Close()
+		// 	client := &http.Client{
+		// 		Transport: &http.Transport{
+		// 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		// 		},
+		// 	}
+		// 	response, err := client.Do(req)
+		// 	if err != nil {
+		// 		return nil, err
+		// 	}
+		// 	defer response.Body.Close()
 
-		// Проверка кода ответа
-		if response.StatusCode != http.StatusOK {
-			if response.StatusCode == http.StatusUnauthorized {
-				return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
-			}
-			return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
-		}
+		// 	// Проверка кода ответа
+		// 	if response.StatusCode != http.StatusOK {
+		// 		if response.StatusCode == http.StatusUnauthorized {
+		// 			return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
+		// 		}
+		// 		return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
+		// 	}
 
-		// Читаем и декодируем JSON-ответ
+		// 	// Читаем и декодируем JSON-ответ
 
-		respBody, err := io.ReadAll(response.Body)
-		if err != nil {
-			return nil, err
-		}
+		// 	respBody, err := io.ReadAll(response.Body)
+		// 	if err != nil {
+		// 		return nil, err
+		// 	}
 		//fmt.Println(string(respBody))
+
+		respBody, err := api.MakeGetRequest(apcl, url)
+		if err != nil {
+			return nil, err
+		}
 		err = json.Unmarshal(respBody, &resp)
 		if err != nil {
 			return nil, err
