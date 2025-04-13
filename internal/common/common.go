@@ -1,26 +1,31 @@
 package common
 
-import "fmt"
+import (
+	"fmt"
+	"stratmastergodb/internal/config"
+)
 
 // generateURL генерирует URL для запроса в зависимости от флага.
 // флаги могут быть:
-//  nodes - для узлов
-//  staff - для персонала
-//  gas - для газа
-//  oneNodeHistory - для истории 1 узла через запятую указываются:
-//   1 - id узла,
-//   2 - дата начала(должна соответствовать дате прошлого запуска если есть),
-//   3 - дата на сейчас,
-//   4 - кол-во страниц,
-//   5 - кол-во строк на странице
-//  nodesAdmin - для выборки всех узлов из админки
-//  lampFromAdmin для выбора всех меток из админки
-//  lampHistoryFromMap - для истории меток из мапы через запятую указываются доп параметры:
-//   1 - id метки,
-//   2 - дата начала поиска,
-//   3 - дата окончания поиска,
-//   4 - страница,
-//   5 - кол-во строк на странице
+//
+//	nodes - для узлов
+//	staff - для персонала
+//	gas - для газа
+//	oneNodeHistory - для истории 1 узла через запятую указываются:
+//	 1 - id узла,
+//	 2 - дата начала(должна соответствовать дате прошлого запуска если есть),
+//	 3 - дата на сейчас,
+//	 4 - кол-во страниц,
+//	 5 - кол-во строк на странице
+//	nodesAdmin - для выборки всех узлов из админки
+//	lampFromAdmin для выбора всех меток из админки
+//	lampHistoryFromMap - для истории меток из мапы через запятую указываются доп параметры:
+//	 1 - id метки,
+//	 2 - дата начала поиска,
+//	 3 - дата окончания поиска,
+//	 4 - страница,
+//	 5 - кол-во строк на странице
+//
 // TODO определить эндпоинт для газа и персонала
 func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...string) (string, error) {
 	firstUrl := "http://"
@@ -57,4 +62,32 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 
 		return "", fmt.Errorf("не возможно корректно сформировать URL для флага: %s", flag)
 	}
+}
+
+func GenerateNameForGas(cfg *config.Config) error {
+	for _, val := range cfg.Api {
+		for key, valGas := range val.Cma {
+			switch key {
+			case "CH4":
+				// key = "sensor_pel_ch4"
+				val.Cma["sensor_pel_ch4"] = valGas
+				delete(val.Cma, key)
+			case "CO":
+				// key = "sensor_co"
+				val.Cma["sensor_co"] = valGas
+				delete(val.Cma, key)
+			case "CO2":
+				// key = "sensor_ir_co2"
+				val.Cma["sensor_ir_co2"] = valGas
+				delete(val.Cma, key)
+			case "O2":
+				// key = "sensor_o2"
+				val.Cma["sensor_o2"] = valGas
+				delete(val.Cma, key)
+			default:
+				return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", key)
+			}
+		}
+	}
+	return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", "неизвестный газ")
 }

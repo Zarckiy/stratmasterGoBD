@@ -5,10 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 	"stratmastergodb/internal/api"
+	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/handlers"
 	"stratmastergodb/internal/logger"
+	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/staff"
 	"strconv"
@@ -24,6 +26,8 @@ var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хр�
 var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
 // var lampForNode *staff.StaffForDB
 var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
+var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
+var GasDataBD []gas.GasDataBD
 
 func main() {
 
@@ -44,6 +48,11 @@ func main() {
 	log.Info("Запуск приложения")
 	fmt.Println("timenow:\n", time.Now())
 
+	common.GenerateNameForGas(cfg)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при переименовании газа", err.Error()))
+	}
+
 	//инициализация клиентов из конфига
 	for _, client := range cfg.Api {
 		apiClient := api.NewAPIClient(client.Name, client.Adress, client.User, client.Password, client.Https)
@@ -59,7 +68,7 @@ func main() {
 	}
 	//defer database.Close()
 
-	startAPP(database, log)
+	startAPP(database, log, cfg)
 	// // Проверка подключения к базе данных
 	// err = database.Ping()
 	// if err != nil {
@@ -549,8 +558,20 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 	}
 }
 
-func startAPP(database *db.SQLDatabase, log *slog.Logger) {
+func getAllGas(apiClients []*api.APIClient, log *slog.Logger) {
+	for _, apiClient := range apiClients {
+		apiResponse, err := gas.GetGasData(apiClient)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+		} else {
+			// apiResponse.Name = apiClient.NameMine
+			GasMap[apiClient.NameMine] = apiResponse
+		}
+	}
+}
 
+func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
+	var err error
 	//Получение токенов на всех клиентов объявленных в конфиге
 	getAllTokens(apiClients, log)
 	//получение данных для всех клиентов
@@ -563,29 +584,16 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger) {
 	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
 	nodesAdminMy = nil
 	GetNodesBDBatTmp(database, log)
-	//-----
-	// err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, log)
-	// if err != nil {
-	// 	log.Error("Error", slog.String("Ошибка при получении истории узла", err.Error()))
-	// }
 
-	// }
-	//saveNodesAdmin(database, log)
 	//получение данных по персоналу
 	getAllStaff(apiClients, log)
 
-	//fmt.Println("apiResponses:\n", apiResponses)
-	//fmt.Println("apiResponses[0]:\n", apiResponses[0])
-	//внесение полученных данных клиента (токен время для токена)
-
-	//stafOne := make
-	// форматирование узлов и распределение их по категориям и объектам
-
-	// for key, val := range noda {
-	// 	fmt.Println("key noda = ", key)
-	// 	val.NotWorkingNodesCFromA()
-	// }
-	//временно -----------
+	getAllGas(apiClients, log)
+	GasDataBD, err = gas.CalcAlarm(GasMap, cfg)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при расчете данных по газоанализаторам", err.Error()))
+	}
+	GasMap = nil
 	//сохранение данных в БД
 	saveNodes(database, log)
 	saveStaff(database, log)

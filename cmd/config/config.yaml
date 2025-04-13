@@ -23,12 +23,22 @@ api_clients:
    user: "stratmaster"
    password: "Str@t@S@f3ty"
    many: false 
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1
  - name: "shdnk-1"
    adress: "minepass.shdnk-1.erg.kz"
    https: true  
    user: "stratmaster"
    password: "Str@t@S@f3ty"
    many: false 
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1
 database:
   name: "stratmaster"
   host: "localhost"

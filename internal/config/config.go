@@ -22,11 +22,12 @@ type DataBaseConfig struct {
 }
 
 type ApiConfig struct {
-	Name     string `yaml:"name"`
-	Adress   string `yaml:"adress"`
-	Https    bool   `yaml:"https"`
-	User     string `yaml:"user"`
-	Password string `yaml:"password"`
+	Name     string             `yaml:"name"`
+	Adress   string             `yaml:"adress"`
+	Https    bool               `yaml:"https"`
+	User     string             `yaml:"user"`
+	Password string             `yaml:"password"`
+	Cma      map[string]float32 `yaml:"cma_val"`
 }
 
 type AppConfig struct {
@@ -39,6 +40,13 @@ type AppConfig struct {
 	TimeOutBat   int    `yaml:"time_for_bat"`
 	Port         int    `yaml:"port"`
 }
+
+// type Cma struct {
+// 	CH4 int `yaml:"CH4"`
+// 	CO  int `yaml:"CO"`
+// 	CO2 int `yaml:"CO2"`
+// 	O2  int `yaml:"O2"`
+// }
 
 func NewConfig(path string) (*Config, error) {
 	file, err := os.Open(path)
