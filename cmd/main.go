@@ -51,6 +51,7 @@ func main() {
 	common.GenerateNameForGas(cfg)
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при переименовании газа", err.Error()))
+		panic(err)
 	}
 
 	//инициализация клиентов из конфига
@@ -146,6 +147,9 @@ func main() {
 	// Регистрация маршрутов
 	http.HandleFunc("/api/v1/lampForNode", func(w http.ResponseWriter, r *http.Request) {
 		handlers.CalculationHandler(apiClients[0], log, w, r) // Передаем первый API клиент и логгер
+	})
+	http.HandleFunc("/api/v1/gas", func(w http.ResponseWriter, r *http.Request) {
+		handlers.CalculationGasNowHandler(GasDataBD, log, w, r) // Передаем первый API клиент и логгер
 	})
 
 	// Запуск HTTP-сервера

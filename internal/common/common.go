@@ -71,21 +71,21 @@ func GenerateNameForGas(cfg *config.Config) error {
 			case "CH4":
 				// key = "sensor_pel_ch4"
 				val.Cma["sensor_pel_ch4"] = valGas
-				delete(val.Cma, key)
+				delete(val.Cma, "CH4")
 			case "CO":
 				// key = "sensor_co"
 				val.Cma["sensor_co"] = valGas
-				delete(val.Cma, key)
+				delete(val.Cma, "CO")
 			case "CO2":
 				// key = "sensor_ir_co2"
 				val.Cma["sensor_ir_co2"] = valGas
-				delete(val.Cma, key)
+				delete(val.Cma, "CO2")
 			case "O2":
 				// key = "sensor_o2"
 				val.Cma["sensor_o2"] = valGas
-				delete(val.Cma, key)
-			default:
-				return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", key)
+				delete(val.Cma, "O2")
+				// default:
+				// 	return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", key)
 			}
 		}
 	}
