@@ -31,14 +31,16 @@ type ApiConfig struct {
 }
 
 type AppConfig struct {
-	LogLevel     string `yaml:"log_level"`
-	TimeOut      int    `yaml:"timeout"`
-	LogFormat    string `yaml:"log_format"`
-	LogFile      string `yaml:"log_file"`
-	BatVolt      int    `yaml:"bat_volt"`
-	TimeOutToken int    `yaml:"timeout_token"`
-	TimeOutBat   int    `yaml:"time_for_bat"`
-	Port         int    `yaml:"port"`
+	LogLevel       string `yaml:"log_level"`
+	TimeOut        int    `yaml:"timeout"`
+	LogFormat      string `yaml:"log_format"`
+	LogFile        string `yaml:"log_file"`
+	BatVolt        int    `yaml:"bat_volt"`
+	TimeOutToken   int    `yaml:"timeout_token"`
+	TimeOutBat     int    `yaml:"time_for_bat"`
+	Port           int    `yaml:"port"`
+	TimeHistoryGas int    `yaml:"time_history_gas"`
+	ReportGas      int    `yaml:"report_gas"`
 }
 
 // type Cma struct {
@@ -60,6 +62,11 @@ func NewConfig(path string) (*Config, error) {
 	if err := decoder.Decode(&cfg); err != nil {
 		return nil, err
 	}
-
+	cfg.App.TimeHistoryGas = daysToSeconds(cfg.App.TimeHistoryGas) // Конвертируем дни в миллисекунды
+	cfg.App.ReportGas = daysToSeconds(cfg.App.ReportGas)           // Конвертируем дни в миллисекунды
 	return &cfg, nil
+}
+
+func daysToSeconds(days int) int {
+	return days * 24 * 60 * 60 // Конвертируем дни в ?миллисекунды
 }

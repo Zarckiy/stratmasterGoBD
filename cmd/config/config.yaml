@@ -28,15 +28,26 @@ api_clients:
     CO: 1
     CO2: 1
     O2: 1
- - name: "shdnk-1"
-   adress: "minepass.shdnk-1.erg.kz"
+#  - name: "shdnk-1"
+#    adress: "minepass.shdnk-1.erg.kz"
+#    https: true  
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: false 
+#    cma_val:
+#     CH4: 0.5
+#     CO: 20
+#     CO2: 1
+#     O2: 1
+ - name: "shdnk-2"
+   adress: "minepass.shdnk-2.erg.kz"
    https: true  
    user: "stratmaster"
    password: "Str@t@S@f3ty"
    many: false 
    cma_val:
     CH4: 0.5
-    CO: 1
+    CO: 20
     CO2: 1
     O2: 1
 database:
@@ -48,10 +59,12 @@ database:
   driver: "postgres" #postgres или  mysql
 app:
   port: 8080
-  log_level: "debug"
-  log_format: "text"
+  log_level: "debug" #debug, info, warn, error, fatal
+  log_format: "text" #text или json
   log_file: "stdout" #stdout для вывода в консоль
-  timeout : 1
-  timeout_token: 3
-  bat_volt: 47
+  timeout : 1 #время опроса для оп состоянию на сейчас узлы, газы, персонал
+  timeout_token: 3 #время опроса для токена
+  bat_volt: 47 #вольтаж ЭП при котором выдается рекомендация к замене
   time_for_bat: 1440 #в минутах период опроса по ЭП для проверки их замены
+  time_history_gas: 30 #в днях перод хранения истории газов
+  report_gas: 1 #в днях период опроса по газам для формирования отчета

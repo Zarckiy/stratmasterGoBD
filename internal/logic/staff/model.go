@@ -249,3 +249,15 @@ type StaffForDB struct {
 type LampAdmin struct {
 	SourceNodeAddress int `json:"source_node_address"`
 }
+
+//структура для API мониторинга данные из БД stratmaster (на выход)
+type RespStaffNotLocation struct {
+	ExternalID     int    `json:"external_id"`
+	Tabel          string `json:"tabel"`
+	NameStaff      string `json:"name"`
+	TimeStamp      int64  `json:"timestamp"`
+	Horizont       string `json:"horizont"`
+	StrongNode     int    `json:"strong_node"`
+	StrongNodeName string `json:"strong_node_name"`
+	Object         string `json:"object"`
+}

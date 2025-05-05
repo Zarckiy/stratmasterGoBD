@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
+	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logger"
 	"time"
 )
@@ -159,4 +160,32 @@ func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo s
 	}
 
 	return lampListItem, nil
+}
+
+func GetNotLoccationStaffBD(bd *db.SQLDatabase, log *slog.Logger) ([]RespStaffNotLocation, error) {
+	OP := "GetNotLoccationStaffBD"
+	var resp []RespStaffNotLocation
+	var err error
+	// Получаем данные по всем меткам из матадмина
+	// Формируем URL для запроса
+	sql := `SELECT snl.external_id , snl.tabel, snl."name", snl."timestamp", snl.horizont, snl.strong_node, snl.strong_node_name, snl."object" 
+			FROM info.staff_not_location AS snl`
+
+	rows, err := bd.Query(sql)
+	if err != nil {
+		log.Error("Ошибка при выборе данных по газам "+OP, "error", err)
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var data RespStaffNotLocation
+		if err := rows.Scan(&data.ExternalID, &data.Tabel, &data.NameStaff, &data.TimeStamp, &data.Horizont, &data.StrongNode, &data.StrongNodeName, &data.Object); err != nil {
+			log.Error("Ошибка при чтении данных по газам", "error", err)
+			return nil, err
+		}
+		resp = append(resp, data)
+	}
+
+	return resp, nil
 }

@@ -180,14 +180,14 @@ type DataItem struct {
 	Last_sens                  *[]LastSens `json:"last_sens"`
 }
 type LastSens struct {
-	Alarm_level         int    `json:"alarm_level"`
-	Battery_percentage  int    `json:"battery_percentage"`
-	Battery_voltage     int    `json:"battery_voltage"`
-	Gas_reading         int    `json:"gas_reading"`
-	Sensor_module_type  string `json:"string sensor_module_type"`
-	Source_node_address int    `json:"source_node_address"`
-	Timestamp           int    `json:"timestamp"`
-	Unit_of_measurement string `json:"unit_of_measurement"`
+	Alarm_level         int     `json:"alarm_level"`
+	Battery_percentage  int     `json:"battery_percentage"`
+	Battery_voltage     int     `json:"battery_voltage"`
+	Gas_reading         float64 `json:"gas_reading"`
+	Sensor_module_type  string  `json:"string sensor_module_type"`
+	Source_node_address int     `json:"source_node_address"`
+	Timestamp           int     `json:"timestamp"`
+	Unit_of_measurement string  `json:"unit_of_measurement"`
 }
 
 type NodeC struct {
@@ -251,4 +251,9 @@ type ChildNodes struct {
 	Heartbeat         int64 //время последнего пинга
 	ParentRSSI        int   //RSSI родительского узла
 	RoutingParent     int   //ид родительского узла маршрутизации
+}
+
+type ResponseNodeNow struct {
+	Ok   bool              `json:"ok"`
+	Data map[string]*Nodes `json:"data"`
 }

@@ -13,6 +13,7 @@ import (
 	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/staff"
+	"stratmastergodb/internal/logic/tree"
 	"strconv"
 	"time"
 )
@@ -28,7 +29,7 @@ var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для уз�
 var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
 var GasDataBD []gas.GasDataBD
-
+var TreeNodesMap = make(map[string]*tree.NodeData) //карта для хранения данных по узлам из админки MP
 func main() {
 
 	//инициализация конфига
@@ -88,7 +89,7 @@ func main() {
 	tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
 	defer tickerBat.Stop()
 
-	//временно ----
+	//го рутина для получения данных необходимых для расчета замены ЭП и сохранения в БД
 	go func() {
 		for range tickerBat.C {
 			maxRetries := 3
@@ -112,19 +113,22 @@ func main() {
 		}
 
 	}()
-	//------
+	// Запускаем горутину для получения токенов
 	go func() {
 		for range tickerToken.C {
 			getAllTokens(apiClients, log)
 		}
 	}()
 	// Запускаем горутину для выполнения функций по таймеру
+	// получение данных по узлам, газам, персоналу и сохранение в БД
 	go func() {
 		for range ticker.C {
 			//getAllTokens(apiClients, log)
 			getAllNodes(apiClients, log)
 			getAllStaff(apiClients, log)
 			saveNodes(database, log)
+
+			gasWork(apiClients, log, cfg, database)
 			for key, val := range noda {
 				fmt.Println("key noda = ", key)
 				val.NotWorkingNodesCFromA()
@@ -150,6 +154,18 @@ func main() {
 	})
 	http.HandleFunc("/api/v1/gas", func(w http.ResponseWriter, r *http.Request) {
 		handlers.CalculationGasNowHandler(GasDataBD, log, w, r) // Передаем первый API клиент и логгер
+	})
+	http.HandleFunc("/api/v1/gas/excel", func(w http.ResponseWriter, r *http.Request) {
+		handlers.GasDataToExcelHandler(database, cfg, log, w, r)
+	})
+	http.HandleFunc("/api/v1/node/tree", func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespNodeTree(database, log, cfg, w, r)
+	})
+	http.HandleFunc("/api/v1/node", func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespNodeNow(noda, w, r)
+	})
+	http.HandleFunc("/api/v1/staff", func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespStaffNow(database, log, w, r)
 	})
 
 	// Запуск HTTP-сервера
@@ -383,8 +399,8 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
 	dateNow := time.Now().UnixMilli()
 
-	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
-	 		VALUES ($1,$2,$3,$4,$5,$6,$7)`
+	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id)
+	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`
 
 	arrayTablesForTrunc := []string{"info.staff_not_location"}
 	for _, val := range arrayTablesForTrunc {
@@ -404,7 +420,7 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 		for _, val := range staff.Data {
 			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
 				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
-				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name)
+				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress)
 
 				if err != nil {
 					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
@@ -563,6 +579,9 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 }
 
 func getAllGas(apiClients []*api.APIClient, log *slog.Logger) {
+	if GasMap == nil {
+		GasMap = make(map[string]*gas.ResponseGasData)
+	}
 	for _, apiClient := range apiClients {
 		apiResponse, err := gas.GetGasData(apiClient)
 		if err != nil {
@@ -574,8 +593,41 @@ func getAllGas(apiClients []*api.APIClient, log *slog.Logger) {
 	}
 }
 
-func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
+func gasWork(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, database *db.SQLDatabase) {
 	var err error
+	getAllGas(apiClients, log)
+	GasDataBD, err = gas.CalcAlarm(GasMap, cfg)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при расчете данных по газоанализаторам", err.Error()))
+	}
+	GasMap = nil
+	gas.SaveGasBD(database, log, GasDataBD)
+	gas.DeleteGasBD(database, log, cfg)
+}
+
+func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase) {
+	// var err error
+
+	for _, apiapiClients := range apiClients {
+		apiResponse, err := tree.GetTree(apiapiClients)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+		} else {
+			// TreeNodes = apiapiClients.NameMine
+			TreeNodesMap[apiapiClients.NameMine] = apiResponse
+		}
+	}
+
+	err := tree.SavaTree(db, TreeNodesMap)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при сохранении данных по дереву", err.Error()))
+	} else {
+		log.Info("Дерево успешно сохранено в БД")
+	}
+}
+
+func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
+	// var err error
 	//Получение токенов на всех клиентов объявленных в конфиге
 	getAllTokens(apiClients, log)
 	//получение данных для всех клиентов
@@ -592,13 +644,11 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	//получение данных по персоналу
 	getAllStaff(apiClients, log)
 
-	getAllGas(apiClients, log)
-	GasDataBD, err = gas.CalcAlarm(GasMap, cfg)
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при расчете данных по газоанализаторам", err.Error()))
-	}
-	GasMap = nil
+	gasWork(apiClients, log, cfg, database)
 	//сохранение данных в БД
+
+	treeWork(apiClients, log, database)
+
 	saveNodes(database, log)
 	saveStaff(database, log)
 	//-----------

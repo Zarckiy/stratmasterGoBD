@@ -58,6 +58,8 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 		} else {
 			return "", fmt.Errorf("необходимо указать id метки, дату начала, дату окончания и кол-во записей обработки в одном цикле")
 		}
+	case "tree":
+		return firstUrl + "map." + url + "/api/v1/node-object/tree/routing", nil
 	default:
 
 		return "", fmt.Errorf("не возможно корректно сформировать URL для флага: %s", flag)

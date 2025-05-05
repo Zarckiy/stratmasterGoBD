@@ -38,6 +38,6 @@ func CalcAlarm(gas map[string]*ResponseGasData, cfgMy *config.Config) ([]GasData
 	return AllGD, nil
 }
 
-func AddGasBD() {
+// func AddGasBD() {
 
-}
+// }

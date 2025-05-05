@@ -167,7 +167,7 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 		}
 		err = json.Unmarshal(respBody, &resp)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("ошибка при разборе JSON: %v, URL: %s", err, url)
 		}
 
 		return resp, nil
@@ -190,42 +190,6 @@ func GetNodesAdminMP(apcl *api.APIClient) (*RespNodeAdmin, error) {
 		if err != nil {
 			return nil, err
 		}
-		// 	log.Info(url)
-		// 	req, err := http.NewRequest("GET", url, nil)
-		// 	if err != nil {
-		// 		return nil, err
-		// 	}
-
-		// 	req.Header.Set("Content-Type", "application/json")
-		// 	req.Header.Set("Accept", "application/json")
-		// 	req.Header.Add("Authorization", "Bearer "+apcl.Token)
-
-		// 	client := &http.Client{
-		// 		Transport: &http.Transport{
-		// 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-		// 		},
-		// 	}
-		// 	response, err := client.Do(req)
-		// 	if err != nil {
-		// 		return nil, err
-		// 	}
-		// 	defer response.Body.Close()
-
-		// 	// Проверка кода ответа
-		// 	if response.StatusCode != http.StatusOK {
-		// 		if response.StatusCode == http.StatusUnauthorized {
-		// 			return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
-		// 		}
-		// 		return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
-		// 	}
-
-		// 	// Читаем и декодируем JSON-ответ
-
-		// 	respBody, err := io.ReadAll(response.Body)
-		// 	if err != nil {
-		// 		return nil, err
-		// 	}
-		//fmt.Println(string(respBody))
 
 		respBody, err := api.MakeGetRequest(apcl, url)
 		if err != nil {
