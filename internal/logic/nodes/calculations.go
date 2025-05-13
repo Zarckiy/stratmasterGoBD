@@ -125,43 +125,6 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 		if err != nil {
 			return nil, err
 		}
-		// log.Info(url)
-		// req, err := http.NewRequest("GET", url, nil)
-		// if err != nil {
-		// 	return nil, err
-		// }
-
-		// req.Header.Set("Content-Type", "application/json")
-		// req.Header.Set("Accept", "application/json")
-		// req.Header.Add("Authorization", "Bearer "+apcl.Token)
-
-		// client := &http.Client{
-		// 	Transport: &http.Transport{
-		// 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-		// 	},
-		// }
-		// response, err := client.Do(req)
-		// if err != nil {
-		// 	return nil, err
-		// }
-		// defer response.Body.Close()
-
-		// // Проверка кода ответа
-		// if response.StatusCode != http.StatusOK {
-		// 	if response.StatusCode == http.StatusUnauthorized {
-		// 		return nil, fmt.Errorf("не авторизован: %d", response.StatusCode)
-		// 	}
-		// 	return nil, fmt.Errorf("ответ не 200: %d", response.StatusCode)
-		// }
-
-		// // Читаем и декодируем JSON-ответ
-
-		// respBody, err := io.ReadAll(response.Body)
-		// if err != nil {
-		// 	return nil, err
-		// }
-		//fmt.Println(string(respBody))
-
 		respBody, err := api.MakeGetRequest(apcl, url)
 		if err != nil {
 			return nil, err
@@ -323,7 +286,7 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 							// if nodesTmp.SourceNodeAddress == 0 {
 							// 	nodesTmp.SourceNodeAddress = node.SourceNodeAddress
 							// }
-							if nodesTmp.BatVolSecond.Int64-int64(nodeDL.CommunicationNodeBatteryVoltage) < -10 {
+							if nodesTmp.BatVolSecond.Int64-int64(nodeDL.CommunicationNodeBatteryVoltage) < -10 && (nodeDL.CommunicationNodeBatteryVoltage > 63) {
 								node.CalcDate.Int64 = timeNow
 								node.BatVolSecond.Int64 = nodesTmp.BatVolSecond.Int64
 								node.SecondDate.Int64 = int64(nodeDL.EventDateTS)
@@ -438,95 +401,33 @@ func updateNodesBatsTmp(node *NodesAdminDBBat, db *db.SQLDatabase, log *slog.Log
 	}
 }
 
-// updateNodesBats ПЕРЕПИСАТЬ!!!! как для staff предназначена для обновления узла в БД info.nodes_bats
-// func reqestDataForNode(apcl *api.APIClient, url string, log *slog.Logger) (NodeHistoryResponse, error) {
-// 	resp := NodeHistoryResponse{}
-// 	var respBody []byte
-// 	if apcl.Token != "" {
-// 		req, err := http.NewRequest("GET", url, nil)
-// 		if err != nil {
-// 			slog.Error("Ошибка при создании запроса")
-// 			return NodeHistoryResponse{}, err
-// 		}
-// 		// Добавление повторных попыток выполнения запроса
-// 		// maxRetries := 3
-// 		// for retries := 0; retries < maxRetries; retries++ {
-// 		// log.Info("Попытка выполнения запроса", slog.Int("retries", retries))
-// 		req.Header.Set("Content-Type", "application/json")
-// 		req.Header.Set("Accept", "application/json")
-// 		req.Header.Add("Authorization", "Bearer "+apcl.Token)
+// получаем данные по узлам из БД info.nodes_bats_tmp
+func GetNodeBats(db *db.SQLDatabase, log *slog.Logger) ([]NodeBatsForExel, error) {
+	sql := `SELECT source_node_address, first_date, bat_valot_first, second_date, bat_valot_second, not_work_time, mine_name, calc_date, note
+	FROM info.nodes_bats`
+	rows, err := db.Query(sql)
+	if err != nil {
+		log.Error("Ошибка при получении данных по узлам из БД", "error", err)
+		return nil, err
+	}
+	defer rows.Close()
 
-// 		client := &http.Client{
-// 			// Timeout: 5 * time.Second,
-// 			Transport: &http.Transport{
-// 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-// 			},
-// 		}
-// 		retriers := 5
-// 		for i := 0; i <= retriers; i++ {
-// 			responseNode, err := executeWithRetries(req, client, 3, log)
-// 			if err != nil {
-// 				return NodeHistoryResponse{}, fmt.Errorf("ошбка при response, err := client.Do(req)  %w ", err)
-// 			}
-// 			defer responseNode.Body.Close()
+	var nodeBats []NodeBatsForExel
+	for rows.Next() {
+		var data NodeBatsForExel
+		if err := rows.Scan(&data.SourceNodeAddress, &data.FirstDataInt, &data.BatVolFirst, &data.SecondDateInt, &data.BatVolSecond, &data.NotWorkTime, &data.Object, &data.CalcDateInt, &data.Note); err != nil {
+			log.Error("Ошибка при чтении данных по узлам из БД", "error", err)
+			return nil, err
+		}
+		nodeBats = append(nodeBats, data)
+	}
+	return nodeBats, nil
+}
 
-// 			// Проверка кода ответа
-// 			if responseNode.StatusCode != http.StatusOK {
-// 				if responseNode.StatusCode == http.StatusUnauthorized {
-// 					return NodeHistoryResponse{}, fmt.Errorf("не авторизован: %d", responseNode.StatusCode)
-// 				}
-// 				return NodeHistoryResponse{}, fmt.Errorf("ответ не 200: %d", responseNode.StatusCode)
-// 			}
-
-// 			log.Info("Получен ответ от сервера", slog.Int("StatusCode", responseNode.StatusCode))
-
-// 			// Читаем и декодируем JSON-ответ
-
-// 			respBody, err = io.ReadAll(responseNode.Body)
-// 			if err != nil {
-// 				if retriers == i {
-// 					return NodeHistoryResponse{}, fmt.Errorf("ошибка в respBody, err := io.ReadAll(response.Body) %w", err)
-// 				} else {
-// 					log.Info("выполняется responseNode.Body.Close()")
-// 					responseNode.Body.Close()
-// 					log.Warn("Ошибка чтения ответа, повторная попытка...", slog.String("Ошибка", err.Error()))
-// 					time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
-
-// 				}
-// 			} else {
-// 				break
-// 			}
-// 		}
-
-// 		//fmt.Println(string(respBody))
-// 		err = json.Unmarshal(respBody, &resp)
-// 		if err != nil {
-// 			slog.Error("Ошибка при декодировании JSON-ответа")
-// 			return NodeHistoryResponse{}, err
-// 		}
-// 		return resp, nil
-// 	} else {
-// 		return NodeHistoryResponse{}, fmt.Errorf("токен не получен получение даных не возможно")
-// 	}
-
-// }
-
-// func executeWithRetries(req *http.Request, client *http.Client, maxRetries int, log *slog.Logger) (*http.Response, error) {
-// 	var resp *http.Response
-// 	var err error
-
-// 	for retries := 0; retries < maxRetries; retries++ {
-// 		resp, err = client.Do(req)
-// 		if err == nil {
-// 			return resp, nil
-// 		}
-
-// 		log.Warn("Ошибка соединения, повторная попытка...", slog.String("Ошибка", err.Error()))
-// 		time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
-// 	}
-
-// 	return nil, fmt.Errorf("превышено количество попыток: %w", err)
-// }
-
-// подготовка файла для отчета
-// должна принимать данные по узлам и меткам
+func DivisionNodeBatsByObject(batData []NodeBatsForExel) map[string][]NodeBatsForExel {
+	batDataMap := make(map[string][]NodeBatsForExel)
+	for _, val := range batData {
+		batDataMap[val.Object] = append(batDataMap[val.Object], val)
+	}
+	return batDataMap
+}

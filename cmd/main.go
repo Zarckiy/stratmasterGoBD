@@ -80,6 +80,8 @@ func main() {
 
 	startAPP(database, log, cfg)
 
+	reports.GenerateReportsBat(cfg, database, log)
+
 	// reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
 
 	// // Проверка подключения к базе данных

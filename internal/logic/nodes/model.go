@@ -275,3 +275,19 @@ type NodeNotWorkForExel struct {
 	Horizont          string
 	Loc               string
 }
+
+type NodeBatsForExel struct {
+	Id                int
+	SourceNodeAddress int64
+	FirstDataInt      int64
+	FirstDataString   string
+	BatVolFirst       int
+	SecondDateInt     int64
+	SecondDateString  string
+	BatVolSecond      int
+	NotWorkTime       int64
+	Object            string
+	CalcDateInt       int64
+	CalcDateString    string
+	Note              string
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+// makeFileReport создает файл отчета в формате Excel узлы и персонал
 func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespStaff, log *slog.Logger, staffDB []staff.RespStaffNotLocation, timezone string) {
 
 	location, err := time.LoadLocation(timezone)
@@ -610,4 +611,177 @@ func addToZip(zipWriter *zip.Writer, fileName string) error {
 	}
 
 	return nil
+}
+
+func DeleteFile(nameFile string, log *slog.Logger) {
+	// Удаляем файл
+	err := os.Remove(nameFile)
+	if err != nil {
+		log.Error("Ошибка удаления файла:", slog.String("error", err.Error()))
+	} else {
+		log.Info("Файл успешно удален:", slog.String("", nameFile))
+	}
+}
+
+// makeFileReportBat создает файл отчета в формате Excel время замены ЭП по узлам
+func makeFileReportBat(nodeBats []nodes.NodeBatsForExel, log *slog.Logger, timezone string, nameFile string) {
+
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
+		location = time.UTC // Используем UTC по умолчанию
+	}
+	//подготовить данные для вставки
+	PP := 1
+	for i := range nodeBats {
+		nodeBats[i].Id = PP
+		nodeBats[i].FirstDataString = time.UnixMilli(nodeBats[i].FirstDataInt).In(location).Format("02.01.2006 15:04:05")
+		nodeBats[i].SecondDateString = time.UnixMilli(nodeBats[i].SecondDateInt).In(location).Format("02.01.2006 15:04:05")
+		nodeBats[i].CalcDateString = time.UnixMilli(nodeBats[i].CalcDateInt).In(location).Format("02.01.2006 15:04:05")
+		nodeBats[i].NotWorkTime = nodeBats[i].NotWorkTime / 1000
+		PP++
+	}
+
+	//подготовить exl файл для каждого объекта
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			log.Error("Ошибка при закрытии файла", slog.String("error", err.Error()))
+		}
+	}()
+
+	//переименовать лист
+	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
+		return
+	}
+	//определить стиль
+	styleForText, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   false,
+			Color:  "000000",
+			Italic: false,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	styleForH, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   true,
+			Color:  "000000",
+			Italic: true,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"999999"},
+			Pattern: 1,
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	//создать заголовки
+
+	for idx, row := range [][]interface{}{
+		{"№", "Id", "Дата начала измерения", "Заряд на начало ", "Дата замены ЭП", "Заряд при замене", "Время простоя", "Дата подсчета"},
+	} {
+		cell, err := excelize.CoordinatesToCellName(1, idx+1)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(row), idx+1)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForH)
+
+	}
+
+	//вставить данные
+
+	for idx, row := range nodeBats {
+
+		rowData := []interface{}{
+			row.Id,
+			row.SourceNodeAddress,
+			row.FirstDataString,
+			row.BatVolFirst,
+			row.SecondDateString,
+			row.BatVolSecond,
+			row.NotWorkTime,
+			row.CalcDateString,
+		}
+
+		cell, err := excelize.CoordinatesToCellName(1, idx+2)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(rowData), idx+2)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForText)
+	}
+
+	if err := f.SaveAs(nameFile + "_bat.xlsx"); err != nil {
+		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
+	}
+	//отправить zip файл клиенту
+
+	//удалить временные файлы
+}
+
+func GenerateReportsBat(cfg *config.Config, db *db.SQLDatabase, log *slog.Logger) {
+
+	//получить из БД данные по узлам
+	nodeBats, err := nodes.GetNodeBats(db, log)
+	if err != nil {
+		log.Error("Ошибка получения данных по узлам из БД: ", slog.String("error", err.Error()))
+		return
+	}
+
+	nodeBatsMap := nodes.DivisionNodeBatsByObject(nodeBats)
+
+	for _, val := range cfg.Api {
+		makeFileReportBat(nodeBatsMap[val.Name], log, val.TimeZone, val.NameRus)
+	}
+	//заархивировать все файлы в один zip файл
+	ArchiveFile(cfg, log, "bat")
 }

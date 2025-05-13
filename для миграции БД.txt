@@ -215,7 +215,7 @@ CREATE TABLE info.all_nodes_c_first_time (
 
 CREATE TABLE info.staff_not_location (
 	id serial NOT NULL,
-	external_id int8 NULL,
+	external_id int8 NULL, 
 	tabel varchar NULL,
 	"name" varchar NULL,
 	"timestamp" int8 NULL,
@@ -223,6 +223,7 @@ CREATE TABLE info.staff_not_location (
 	strong_node_name varchar NULL,
 	horizont varchar NULL,
 	"object" varchar NULL,
+	loc varchar NULL,
 	CONSTRAINT staff_not_location_pk PRIMARY KEY (id)
 );
 
