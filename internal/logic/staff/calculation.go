@@ -24,7 +24,7 @@ func (s *RespStaff) NotLocation(*RespStaff) error {
 }
 
 // GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе для
-// подсчета меток не на связи
+// подсчета меток не на связи из системы MinePass
 func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 	resp := &RespStaff{}
 	var respBody []byte
@@ -168,7 +168,7 @@ func GetNotLoccationStaffBD(bd *db.SQLDatabase, log *slog.Logger) ([]RespStaffNo
 	var err error
 	// Получаем данные по всем меткам из матадмина
 	// Формируем URL для запроса
-	sql := `SELECT snl.external_id , snl.tabel, snl."name", snl."timestamp", snl.horizont, snl.strong_node, snl.strong_node_name, snl."object" 
+	sql := `SELECT snl.external_id , snl.tabel, snl."name", snl."timestamp", snl.horizont, snl.strong_node, snl.strong_node_name, snl."object", snl.loc
 			FROM info.staff_not_location AS snl`
 
 	rows, err := bd.Query(sql)
@@ -180,7 +180,7 @@ func GetNotLoccationStaffBD(bd *db.SQLDatabase, log *slog.Logger) ([]RespStaffNo
 
 	for rows.Next() {
 		var data RespStaffNotLocation
-		if err := rows.Scan(&data.ExternalID, &data.Tabel, &data.NameStaff, &data.TimeStamp, &data.Horizont, &data.StrongNode, &data.StrongNodeName, &data.Object); err != nil {
+		if err := rows.Scan(&data.ExternalID, &data.Tabel, &data.NameStaff, &data.TimeStamp, &data.Horizont, &data.StrongNode, &data.StrongNodeName, &data.Object, &data.Loc); err != nil {
 			log.Error("Ошибка при чтении данных по газам", "error", err)
 			return nil, err
 		}
@@ -188,4 +188,12 @@ func GetNotLoccationStaffBD(bd *db.SQLDatabase, log *slog.Logger) ([]RespStaffNo
 	}
 
 	return resp, nil
+}
+
+func DivisionLampByObject(lampData []RespStaffNotLocation) map[string][]RespStaffNotLocation {
+	lampDataMap := make(map[string][]RespStaffNotLocation)
+	for _, val := range lampData {
+		lampDataMap[val.Object] = append(lampDataMap[val.Object], val)
+	}
+	return lampDataMap
 }

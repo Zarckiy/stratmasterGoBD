@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -12,10 +13,17 @@ import (
 	"stratmastergodb/internal/logger"
 	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
+	"stratmastergodb/internal/logic/reports"
 	"stratmastergodb/internal/logic/staff"
 	"stratmastergodb/internal/logic/tree"
 	"strconv"
+	"sync"
 	"time"
+)
+
+var (
+	mu        sync.Mutex
+	isRunning bool
 )
 
 var apiClients []*api.APIClient
@@ -49,7 +57,7 @@ func main() {
 	log.Info("Запуск приложения")
 	fmt.Println("timenow:\n", time.Now())
 
-	common.GenerateNameForGas(cfg)
+	err = common.GenerateNameForGas(cfg)
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при переименовании газа", err.Error()))
 		panic(err)
@@ -71,6 +79,9 @@ func main() {
 	//defer database.Close()
 
 	startAPP(database, log, cfg)
+
+	// reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
+
 	// // Проверка подключения к базе данных
 	// err = database.Ping()
 	// if err != nil {
@@ -92,24 +103,18 @@ func main() {
 	//го рутина для получения данных необходимых для расчета замены ЭП и сохранения в БД
 	go func() {
 		for range tickerBat.C {
-			maxRetries := 3
-			for retries := 0; retries < maxRetries; retries++ {
-				getAllNodesAdmin(apiClients, log)
-				addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-				nodesAdminMy = nil
-				GetNodesBDBatTmp(database, log)
-				err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
-				if err != nil {
-					log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
-					time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
-					continue
-				}
-				break // Выход из цикла, если ошибок нет
+			mu.Lock()
+			if isRunning {
+				log.Info("Функция checkBattery уже выполняется, повторный запуск невозможен.")
+				mu.Unlock()
+				continue
 			}
-
-			if err != nil {
-				log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
-			}
+			isRunning = true
+			mu.Unlock()
+			checkBattery(log, database)
+			mu.Lock()
+			isRunning = false
+			mu.Unlock()
 		}
 
 	}()
@@ -126,9 +131,12 @@ func main() {
 			//getAllTokens(apiClients, log)
 			getAllNodes(apiClients, log)
 			getAllStaff(apiClients, log)
+
 			saveNodes(database, log)
+			saveStaff(database, log)
 
 			gasWork(apiClients, log, cfg, database)
+			treeWork(apiClients, log, database)
 			for key, val := range noda {
 				fmt.Println("key noda = ", key)
 				val.NotWorkingNodesCFromA()
@@ -159,13 +167,50 @@ func main() {
 		handlers.GasDataToExcelHandler(database, cfg, log, w, r)
 	})
 	http.HandleFunc("/api/v1/node/tree", func(w http.ResponseWriter, r *http.Request) {
-		handlers.RespNodeTree(database, log, cfg, w, r)
+		handlers.RespNodeTreeHandler(database, log, cfg, w, r)
 	})
 	http.HandleFunc("/api/v1/node", func(w http.ResponseWriter, r *http.Request) {
-		handlers.RespNodeNow(noda, w, r)
+		handlers.RespNodeNowHandler(noda, w, r)
 	})
 	http.HandleFunc("/api/v1/staff", func(w http.ResponseWriter, r *http.Request) {
-		handlers.RespStaffNow(database, log, w, r)
+		handlers.RespStaffNowHandler(database, log, w, r)
+	})
+	http.HandleFunc("/api/v1/startcalcbat", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		if isRunning {
+			mu.Unlock()
+			response := map[string]interface{}{
+				"status":  "error",
+				"message": "Функция уже выполняется, повторный запуск невозможен.",
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict) // HTTP 409 Conflict
+			json.NewEncoder(w).Encode(response)
+			return
+		}
+		isRunning = true
+		mu.Unlock()
+
+		go func() {
+			defer func() {
+				mu.Lock()
+				isRunning = false
+				mu.Unlock()
+			}()
+			checkBattery(log, database)
+		}()
+
+		response := map[string]interface{}{
+			"status":  "success",
+			"message": "Функция checkBattery успешно запущена.",
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK) // HTTP 200 OK
+		json.NewEncoder(w).Encode(response)
+	})
+	http.HandleFunc("/api/v1/report/nodes", func(w http.ResponseWriter, r *http.Request) {
+		reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
+		handlers.RespNodeReportsExcelHandler(w, r)
 	})
 
 	// Запуск HTTP-сервера
@@ -399,8 +444,8 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
 	dateNow := time.Now().UnixMilli()
 
-	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id)
-	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`
+	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id, loc)
+	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
 
 	arrayTablesForTrunc := []string{"info.staff_not_location"}
 	for _, val := range arrayTablesForTrunc {
@@ -420,7 +465,7 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 		for _, val := range staff.Data {
 			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
 				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
-				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress)
+				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress, val.Sector)
 
 				if err != nil {
 					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
@@ -623,6 +668,39 @@ func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase)
 		log.Error("Error", slog.String("Ошибка при сохранении данных по дереву", err.Error()))
 	} else {
 		log.Info("Дерево успешно сохранено в БД")
+	}
+}
+
+// функция для проверки раъзряда ЭП на узлах с использованием mutex
+func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
+	var err error
+
+	// mu.Lock()
+	// if isRunning {
+	// 	fmt.Println("Функция checkBattery уже выполняется, повторный запуск невозможен.")
+	// 	mu.Unlock()
+	// 	return
+	// }
+	// isRunning = true
+	// mu.Unlock()
+
+	maxRetries := 3
+	for retries := 0; retries < maxRetries; retries++ {
+		getAllNodesAdmin(apiClients, log)
+		addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+		nodesAdminMy = nil
+		GetNodesBDBatTmp(database, log)
+		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
+			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
+			continue
+		}
+		break // Выход из цикла, если ошибок нет
+	}
+
+	if err != nil {
+		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
 	}
 }
 

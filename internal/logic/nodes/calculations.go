@@ -42,6 +42,7 @@ func (n *Nodes) DistributeNodes(nodes *ResponseNode, log *slog.Logger) {
 			nc.Surface_underground = node.Surface_underground
 			nc.TimingHopsCount = node.LastData.TimingHopsCount
 			nc.TimingParent = node.LastData.TimingParent
+			nc.Sector_name = node.Sector_name
 
 			n.NodeC = append(n.NodeC, nc)
 
@@ -526,3 +527,6 @@ func updateNodesBatsTmp(node *NodesAdminDBBat, db *db.SQLDatabase, log *slog.Log
 
 // 	return nil, fmt.Errorf("превышено количество попыток: %w", err)
 // }
+
+// подготовка файла для отчета
+// должна принимать данные по узлам и меткам

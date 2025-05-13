@@ -23,11 +23,13 @@ type DataBaseConfig struct {
 
 type ApiConfig struct {
 	Name     string             `yaml:"name"`
+	NameRus  string             `yaml:"name_rus"`
 	Adress   string             `yaml:"adress"`
 	Https    bool               `yaml:"https"`
 	User     string             `yaml:"user"`
 	Password string             `yaml:"password"`
 	Cma      map[string]float32 `yaml:"cma_val"`
+	TimeZone string             `yaml:"timezone"`
 }
 
 type AppConfig struct {

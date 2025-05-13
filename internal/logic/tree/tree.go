@@ -49,10 +49,10 @@ func SavaTree(db *db.SQLDatabase, nodeData map[string]*NodeData) error {
 				return err
 			}
 		}
-		fmt.Println("Записали данные в БД")
-		fmt.Println(val.Data)
-		fmt.Println(obj)
-		fmt.Println("Записали данные в БД")
+		// fmt.Println("Записали данные в БД")
+		// fmt.Println(val.Data)
+		// fmt.Println(obj)
+		// fmt.Println("Записали данные в БД")
 
 	}
 	return nil

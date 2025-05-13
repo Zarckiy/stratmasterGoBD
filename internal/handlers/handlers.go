@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
@@ -152,7 +154,7 @@ func GasDataToExcelHandler(db *db.SQLDatabase, cfg *config.Config, log *slog.Log
 // Ответ:
 // - В случае успеха: JSON-объект с полученными данными дерева узлов.
 // - В случае ошибки: HTTP-ответ с соответствующим сообщением об ошибке и кодом состояния.
-func RespNodeTree(db *db.SQLDatabase, log *slog.Logger, cfg *config.Config, w http.ResponseWriter, r *http.Request) {
+func RespNodeTreeHandler(db *db.SQLDatabase, log *slog.Logger, cfg *config.Config, w http.ResponseWriter, r *http.Request) {
 
 	var nodeData []tree.NodeTreeDB
 	var err error
@@ -186,7 +188,7 @@ func RespNodeTree(db *db.SQLDatabase, log *slog.Logger, cfg *config.Config, w ht
 		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
 	}
 }
-func RespNodeNow(nodess map[string]*nodes.Nodes, w http.ResponseWriter, r *http.Request) {
+func RespNodeNowHandler(nodess map[string]*nodes.Nodes, w http.ResponseWriter, r *http.Request) {
 	response := nodes.ResponseNodeNow{
 		Ok:   true,
 		Data: nodess,
@@ -200,7 +202,7 @@ func RespNodeNow(nodess map[string]*nodes.Nodes, w http.ResponseWriter, r *http.
 
 }
 
-func RespStaffNow(db *db.SQLDatabase, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+func RespStaffNowHandler(db *db.SQLDatabase, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
 	resp, err := staff.GetNotLoccationStaffBD(db, log)
 	if err != nil {
 		log.Error("Ошибка при получении данных из базы", slog.String("error", err.Error()))
@@ -213,4 +215,29 @@ func RespStaffNow(db *db.SQLDatabase, log *slog.Logger, w http.ResponseWriter, r
 		log.Error("Ошибка при отправке ответа", slog.String("error", err.Error()))
 		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// отдать готовый zip файл с отчетами
+func RespNodeReportsExcelHandler(w http.ResponseWriter, r *http.Request) {
+	// Имя ZIP-файла, который нужно отдать
+	zipFileName := "Reports_node_" + time.Now().Format("02-01-2006") + ".zip"
+
+	// Открываем ZIP-файл
+	zipFile, err := os.Open(zipFileName)
+	if err != nil {
+		http.Error(w, "Ошибка при открытии ZIP-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer zipFile.Close()
+
+	// Устанавливаем заголовки для скачивания файла
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+zipFileName+`"`)
+
+	// Отправляем содержимое файла клиенту
+	if _, err := io.Copy(w, zipFile); err != nil {
+		http.Error(w, "Ошибка при отправке ZIP-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 }

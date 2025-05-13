@@ -260,4 +260,16 @@ type RespStaffNotLocation struct {
 	StrongNode     int    `json:"strong_node"`
 	StrongNodeName string `json:"strong_node_name"`
 	Object         string `json:"object"`
+	Loc            string `json:"loc"`
+}
+
+//Используется для формирования данных в эксель
+type StaffNotLocForExel struct {
+	Id                int
+	Name              string
+	ExternalId        int64
+	LastHardbitInt    int64
+	LastHardbitString string
+	Horizont          string
+	Loc               string
 }

@@ -67,29 +67,84 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 }
 
 func GenerateNameForGas(cfg *config.Config) error {
+	var unknownGases []string
+	processedKeys := make(map[string]bool) // Хранилище для отслеживания обработанных ключей
+
 	for _, val := range cfg.Api {
 		for key, valGas := range val.Cma {
+			// Пропускаем ключи, которые уже были обработаны
+			if processedKeys[key] {
+				continue
+			}
+
 			switch key {
 			case "CH4":
-				// key = "sensor_pel_ch4"
 				val.Cma["sensor_pel_ch4"] = valGas
 				delete(val.Cma, "CH4")
+				processedKeys["sensor_pel_ch4"] = true
 			case "CO":
-				// key = "sensor_co"
 				val.Cma["sensor_co"] = valGas
 				delete(val.Cma, "CO")
+				processedKeys["sensor_co"] = true
 			case "CO2":
-				// key = "sensor_ir_co2"
 				val.Cma["sensor_ir_co2"] = valGas
 				delete(val.Cma, "CO2")
+				processedKeys["sensor_ir_co2"] = true
 			case "O2":
-				// key = "sensor_o2"
 				val.Cma["sensor_o2"] = valGas
 				delete(val.Cma, "O2")
-				// default:
-				// 	return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", key)
+				processedKeys["sensor_o2"] = true
+			default:
+				unknownGases = append(unknownGases, key)
 			}
 		}
 	}
-	return fmt.Errorf("не возможно корректно сформировать имя для газа: %s", "неизвестный газ")
+
+	if len(unknownGases) > 0 {
+		return fmt.Errorf("не удалось обработать следующие газы: %v", unknownGases)
+	}
+
+	return nil
 }
+
+func DivisionByObject() {}
+
+// func DownloadMultipleFilesHandler(files []string, w http.ResponseWriter, r *http.Request) {
+// 	// // Список файлов для скачивания
+// 	// files := []string{
+// 	// 	"file1.xlsx",
+// 	// 	"file2.xlsx",
+// 	// 	"file3.xlsx",
+// 	// }
+
+// 	// Устанавливаем заголовки для скачивания ZIP-архива
+// 	w.Header().Set("Content-Type", "application/zip")
+// 	w.Header().Set("Content-Disposition", `attachment; filename="report.zip"`)
+
+// 	// Создаем ZIP-архив в ответе
+// 	zipWriter := zip.NewWriter(w)
+// 	defer zipWriter.Close()
+
+// 	for _, file := range files {
+// 		// Открываем файл
+// 		f, err := os.Open(file)
+// 		if err != nil {
+// 			http.Error(w, "Ошибка при открытии файла: "+err.Error(), http.StatusInternalServerError)
+// 			return
+// 		}
+// 		defer f.Close()
+
+// 		// Создаем запись в ZIP-архиве
+// 		wr, err := zipWriter.Create(file)
+// 		if err != nil {
+// 			http.Error(w, "Ошибка при создании записи в архиве: "+err.Error(), http.StatusInternalServerError)
+// 			return
+// 		}
+
+// 		// Копируем содержимое файла в ZIP-архив
+// 		if _, err := io.Copy(wr, f); err != nil {
+// 			http.Error(w, "Ошибка при копировании файла в архив: "+err.Error(), http.StatusInternalServerError)
+// 			return
+// 		}
+// 	}
+// }

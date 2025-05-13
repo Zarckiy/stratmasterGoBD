@@ -257,3 +257,21 @@ type ResponseNodeNow struct {
 	Ok   bool              `json:"ok"`
 	Data map[string]*Nodes `json:"data"`
 }
+
+type BatForExel struct {
+	Id          int
+	Voltage     int
+	SoursAdress int32
+	Horizont    string
+	Loc         string
+}
+
+type NodeNotWorkForExel struct {
+	Id                int
+	SourceNodeAddress int64
+	NodeName          string
+	LastHardbitString string
+	LastHardbitInt    int64
+	Horizont          string
+	Loc               string
+}
