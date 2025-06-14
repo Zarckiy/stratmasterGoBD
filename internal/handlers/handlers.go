@@ -11,25 +11,25 @@ import (
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
+	"stratmastergodb/internal/logic/reports"
 	"stratmastergodb/internal/logic/staff"
 	"stratmastergodb/internal/logic/tree"
 	"strconv"
 	"time"
-
-	"github.com/xuri/excelize/v2"
 )
 
 // CalculationHandler обрабатывает запрос на расчет фонаря для узла
-// и возвращает результат в формате JSON
-func CalculationHandler(apcl *api.APIClient, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+// и возвращает результат в формате JSON и формирует файл для выгрузки
+func CalculationHandler(apcl []*api.APIClient, log *slog.Logger, cfg *config.Config, w http.ResponseWriter, r *http.Request) {
 
 	// Получение параметров из запроса
+	object := r.URL.Query().Get("object")
 	nodeIDStr := r.URL.Query().Get("nodeID")
 	tsFrom := r.URL.Query().Get("tsFrom")
 	tsTo := r.URL.Query().Get("tsTo")
 
 	// Проверка обязательных параметров
-	if nodeIDStr == "" || tsFrom == "" || tsTo == "" {
+	if nodeIDStr == "" || tsFrom == "" || tsTo == "" || object == "" {
 		http.Error(w, "Missing required query parameters: nodeID, tsFrom, tsTo", http.StatusBadRequest)
 		return
 	}
@@ -40,8 +40,14 @@ func CalculationHandler(apcl *api.APIClient, log *slog.Logger, w http.ResponseWr
 		http.Error(w, "Invalid nodeID parameter", http.StatusBadRequest)
 		return
 	}
+	I := 0
+	for i, val := range apcl {
+		if val.NameMine == object {
+			I = i
+		}
+	}
 
-	lampForNodeMAP, err := staff.CalculationLampForNode(apcl, nodeID, tsFrom, tsTo)
+	lampForNodeMAP, err := staff.CalculationLampForNode(apcl[I], nodeID, tsFrom, tsTo)
 	if err != nil {
 		log.Error("Ошибка при расчете фонаря для узла", slog.String("error", err.Error()))
 		http.Error(w, "Ошибка при расчете фонаря для узла: "+err.Error(), http.StatusInternalServerError)
@@ -52,6 +58,8 @@ func CalculationHandler(apcl *api.APIClient, log *slog.Logger, w http.ResponseWr
 		Ok:   true,
 		Data: lampForNodeMAP,
 	}
+
+	reports.GenerateReportsLampOFNode(lampForNodeMAP, log, cfg, I, nodeID)
 
 	// Отправка ответа в формате JSON
 	w.Header().Set("Content-Type", "application/json")
@@ -78,54 +86,27 @@ func CalculationGasNowHandler(gasData []gas.GasDataBD, log *slog.Logger, w http.
 }
 
 // GasDataToExcelHandler формирует Excel-файл из GasDataBD и отправляет его клиенту
-func GasDataToExcelHandler(db *db.SQLDatabase, cfg *config.Config, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
-	var gasData []gas.GasDataBD
-	var gasDataMap map[string][]gas.GasDataBD
-	var err error
-	gasData, err = gas.SelectGasBD(db, log, cfg)
+func RespGasDataToExcelHandler(cfg *config.Config, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+	// Имя ZIP-файла, который нужно отдать
+	zipFileName := "Reports_gas_" + time.Now().Format("02-01-2006") + ".zip"
+
+	// Открываем ZIP-файл
+	zipFile, err := os.Open(zipFileName)
 	if err != nil {
-		log.Error("Ошибка при получении данных из базы", slog.String("error", err.Error()))
-		http.Error(w, "Ошибка при получении данных из базы: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Ошибка при открытии ZIP-файла: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	gasDataMap = gas.DivisionGasByObject(gasData)
-	// Создаем новый Excel-файл
-	f := excelize.NewFile()
-
-	for objectName, dataMap := range gasDataMap {
-		sheetName := "Газики для " + objectName
-		f.SetSheetName("Sheet1", sheetName)
-		headers := []string{"External ID", "Timestamp", "Name Staff", "Type Gas", "Value", "Node ID", "Object Name"}
-		for i, header := range headers {
-			col := string(rune('A'+i)) + "1"
-			f.SetCellValue(sheetName, col, header)
-		}
-
-		// Заполняем данные
-		for i, data := range dataMap {
-			row := strconv.Itoa(i + 2) // строки начинаются со 2-й (1-я — заголовки)
-			f.SetCellValue(sheetName, "A"+row, data.ExternalID)
-			f.SetCellValue(sheetName, "B"+row, time.UnixMilli(data.Timestamp).Format("2006-01-02 15:04:05"))
-			f.SetCellValue(sheetName, "C"+row, data.NameStaff)
-			f.SetCellValue(sheetName, "D"+row, data.TypeGas)
-			f.SetCellValue(sheetName, "E"+row, data.Value)
-			f.SetCellValue(sheetName, "F"+row, data.NodeID)
-			f.SetCellValue(sheetName, "G"+row, data.ObjectName)
-		}
-	}
-	// Создаем заголовки для таблицы
+	defer zipFile.Close()
 
 	// Устанавливаем заголовки для скачивания файла
-	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", `attachment; filename="GasData.xlsx"`)
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+zipFileName+`"`)
 
-	// Отправляем файл клиенту
-	if err := f.Write(w); err != nil {
-		log.Error("Error writing Excel file", slog.String("error", err.Error()))
-		http.Error(w, "Ошибка при создании Excel файла", http.StatusInternalServerError)
+	// Отправляем содержимое файла клиенту
+	if _, err := io.Copy(w, zipFile); err != nil {
+		http.Error(w, "Ошибка при отправке ZIP-файла: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-
 }
 
 // RespNodeTree обрабатывает HTTP-запрос для получения структуры дерева узлов из базы данных.
@@ -202,20 +183,41 @@ func RespNodeNowHandler(nodess map[string]*nodes.Nodes, w http.ResponseWriter, r
 
 }
 
-func RespStaffNowHandler(db *db.SQLDatabase, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
-	resp, err := staff.GetNotLoccationStaffBD(db, log)
-	if err != nil {
-		log.Error("Ошибка при получении данных из базы", slog.String("error", err.Error()))
-		http.Error(w, "Ошибка при получении данных из базы: "+err.Error(), http.StatusInternalServerError)
-	}
+func RespStaffNowVarHandler(staffApi map[string]*staff.RespStaff, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+	respStaff := make(map[string][]staff.RespStaffNotLocation)
 
+	for key, val := range staffApi {
+		for _, valStaff := range val.Data {
+			var notLoc staff.RespStaffNotLocation
+			notLoc.NotLocation(valStaff, key)
+			if notLoc.ExternalID != 0 {
+				respStaff[key] = append(respStaff[key], notLoc)
+			}
+		}
+
+	}
 	// Отправка ответа в формате JSON
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(resp); err != nil {
+	if err := json.NewEncoder(w).Encode(respStaff); err != nil {
 		log.Error("Ошибка при отправке ответа", slog.String("error", err.Error()))
 		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
 	}
 }
+
+// func RespStaffNowHandler(db *db.SQLDatabase, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+// 	resp, err := staff.GetNotLoccationStaffBD(db, log)
+// 	if err != nil {
+// 		log.Error("Ошибка при получении данных из базы", slog.String("error", err.Error()))
+// 		http.Error(w, "Ошибка при получении данных из базы: "+err.Error(), http.StatusInternalServerError)
+// 	}
+
+// 	// Отправка ответа в формате JSON
+// 	w.Header().Set("Content-Type", "application/json")
+// 	if err := json.NewEncoder(w).Encode(resp); err != nil {
+// 		log.Error("Ошибка при отправке ответа", slog.String("error", err.Error()))
+// 		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
+// 	}
+// }
 
 // отдать готовый zip файл с отчетами
 func RespNodeReportsExcelHandler(w http.ResponseWriter, r *http.Request) {
@@ -240,4 +242,93 @@ func RespNodeReportsExcelHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+}
+
+func RespLampOfNodeExcelHandler(w http.ResponseWriter, r *http.Request) {
+	// Имя Excel-файла, который нужно отдать
+	xlsxFileName := "Report_nodeloc.xlsx"
+
+	// Открываем Excel-файл
+	xlsxFile, err := os.Open(xlsxFileName)
+	if err != nil {
+		http.Error(w, "Ошибка при открытии Excel-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer xlsxFile.Close()
+
+	// Устанавливаем заголовки для скачивания файла
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+xlsxFileName+`"`)
+
+	// Отправляем содержимое файла клиенту
+	if _, err := io.Copy(w, xlsxFile); err != nil {
+		http.Error(w, "Ошибка при отправке Excel-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+}
+
+func RespBatsExelHandler(w http.ResponseWriter, r *http.Request) {
+	// Имя ZIP-файла, который нужно отдать
+	zipFileName := "Reports_bat_" + time.Now().Format("02-01-2006") + ".zip"
+
+	// Открываем ZIP-файл
+	zipFile, err := os.Open(zipFileName)
+	if err != nil {
+		http.Error(w, "Ошибка при открытии ZIP-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer zipFile.Close()
+
+	// Устанавливаем заголовки для скачивания файла
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+zipFileName+`"`)
+
+	// Отправляем содержимое файла клиенту
+	if _, err := io.Copy(w, zipFile); err != nil {
+		http.Error(w, "Ошибка при отправке ZIP-файла: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+}
+
+func RespConfigHandler(cfg *config.Config, w http.ResponseWriter, r *http.Request) {
+	cfgResp := config.Config{}
+
+	for _, val := range cfg.Api {
+		if val.Many {
+			for _, many := range val.ManyName {
+				cfgResp.Api = append(cfgResp.Api, config.ApiConfig{
+					Name:      many.Name,
+					NameRus:   many.NameRus,
+					Adress:    val.Adress,
+					Https:     val.Https,
+					User:      val.User,
+					Password:  val.Password,
+					Cma:       val.Cma,
+					TimeZone:  val.TimeZone,
+					Connected: val.Connected,
+					Many:      val.Many,
+					ManyName:  val.ManyName,
+				})
+			}
+		} else {
+			cfgResp.Api = append(cfgResp.Api, config.ApiConfig{
+				Name:      val.Name,
+				NameRus:   val.NameRus,
+				Adress:    val.Adress,
+				Https:     val.Https,
+				User:      val.User,
+				Password:  val.Password,
+				Cma:       val.Cma,
+				TimeZone:  val.TimeZone,
+				Connected: val.Connected,
+				Many:      val.Many,
+				ManyName:  val.ManyName,
+			})
+		}
+	}
+	// Отправка ответа в формате JSON
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(cfgResp.Api); err != nil {
+		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
+	}
 }

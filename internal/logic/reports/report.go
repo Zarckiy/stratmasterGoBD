@@ -8,6 +8,7 @@ import (
 	"sort"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/staff"
 	"strconv"
@@ -558,13 +559,13 @@ func GenerateReportsNodes(cfg *config.Config, data map[string]*nodes.Nodes, staf
 }
 
 // функция архивирования подготовленных файлов только по конфигу
-func ArchiveFile(cfg *config.Config, log *slog.Logger, nameFile string) {
+func ArchiveFile(cfg *config.Config, log *slog.Logger, nameArh string) {
 	// Получаем текущую дату
 	currentDate := time.Now()
 	// Форматируем дату в строку
 	dateString := currentDate.Format("02-01-2006")
 	// Формируем имя файла архива
-	archiveFileName := "Reports_" + nameFile + "_" + dateString + ".zip"
+	archiveFileName := "Reports_" + nameArh + "_" + dateString + ".zip"
 
 	// Создаем новый zip-архив
 	zipFile, err := os.Create(archiveFileName)
@@ -578,7 +579,7 @@ func ArchiveFile(cfg *config.Config, log *slog.Logger, nameFile string) {
 	defer zipWriter.Close()
 
 	for _, val := range cfg.Api {
-		fileName := val.NameRus + ".xlsx"
+		fileName := val.NameRus + "_" + nameArh + ".xlsx"
 		err = addToZip(zipWriter, fileName)
 		if err != nil {
 			log.Error("Ошибка добавления файла в zip-архив: ", slog.String("error", err.Error()))
@@ -784,4 +785,331 @@ func GenerateReportsBat(cfg *config.Config, db *db.SQLDatabase, log *slog.Logger
 	}
 	//заархивировать все файлы в один zip файл
 	ArchiveFile(cfg, log, "bat")
+}
+
+func GenerateReportsGas(cfg *config.Config, log *slog.Logger, db *db.SQLDatabase) {
+
+	gasData, err := gas.SelectGasBD(db, log, cfg)
+	if err != nil {
+		log.Error("Ошибка при получении данных из базы", slog.String("error", err.Error()))
+		// http.Error(w, "Ошибка при получении данных из базы: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	gasDataMap := gas.DivisionGasByObject(gasData)
+
+	for _, val := range cfg.Api {
+		makeFileReportGas(gasDataMap[val.Name], log, val.TimeZone, val.NameRus)
+	}
+	ArchiveFile(cfg, log, "gas")
+}
+
+func makeFileReportGas(gasDataMap []gas.GasDataBD, log *slog.Logger, timezone, nameFile string) {
+
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
+		location = time.UTC // Используем UTC по умолчанию
+	}
+	//подготовить данные для вставки
+
+	// var gasData []gas.GasDataForExel
+	gasData := make([]gas.GasDataForExel, len(gasDataMap))
+
+	sort.Slice(gasDataMap, func(i, j int) bool {
+		return gasDataMap[i].Timestamp < gasDataMap[j].Timestamp
+	})
+
+	PP := 1
+	for i := range gasDataMap {
+		gasData[i].Id = PP
+		gasData[i].ExternalID = gasDataMap[i].ExternalID
+		gasData[i].NameStaff = gasDataMap[i].NameStaff
+		gasData[i].TimeStampString = time.UnixMilli(gasDataMap[i].Timestamp).In(location).Format("02.01.2006 15:04:05")
+		gasData[i].TypeGas = gasDataMap[i].TypeGas
+		gasData[i].Value = gasDataMap[i].Value
+		gasData[i].NodeID = gasDataMap[i].NodeID
+
+		PP++
+	}
+
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			log.Error("Ошибка при закрытии файла", slog.String("error", err.Error()))
+		}
+	}()
+
+	//определить стиль
+	styleForText, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   false,
+			Color:  "000000",
+			Italic: false,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	styleForH, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   true,
+			Color:  "000000",
+			Italic: true,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"999999"},
+			Pattern: 1,
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	//переименовать лист
+	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
+		return
+	}
+
+	for idx, row := range [][]interface{}{
+		{"№", "External ID", "Временная метка", "Имя", "Тип газа", "Значение", "Сильнейший узел"},
+	} {
+		cell, err := excelize.CoordinatesToCellName(1, idx+1)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(row), idx+1)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForH)
+
+	}
+
+	for idx, row := range gasData {
+
+		rowData := []interface{}{
+			row.Id,
+			row.ExternalID,
+			row.TimeStampString,
+			row.NameStaff,
+			row.TypeGas,
+			row.Value,
+			row.NodeID,
+		}
+		cell, err := excelize.CoordinatesToCellName(1, idx+2)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(rowData), idx+2)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForText)
+
+	}
+
+	if err := f.SaveAs(nameFile + "_gas.xlsx"); err != nil {
+		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
+	}
+}
+
+func GenerateReportsLampOFNode(lampOfNode map[int]map[int]*staff.ListItem, log *slog.Logger, cfg *config.Config, object int, nodeId int) {
+	makeFileReportLampOfNode(lampOfNode, log, cfg, object, nodeId)
+}
+
+func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *slog.Logger, cfg *config.Config, objectId int, nodeId int) {
+
+	location, err := time.LoadLocation(cfg.Api[objectId].TimeZone)
+	if err != nil {
+		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
+		location = time.UTC // Используем UTC по умолчанию,
+	}
+	//подготовить данные для вставки
+
+	var lampOfNodeForExel staff.StaffOfNodeForExel
+	var lampOfNodeForExels []staff.StaffOfNodeForExel
+
+	PP := 1
+	// NodeID := 0
+	for NodeIdRange, row := range lampOfNode {
+		for _, row2 := range row {
+			lampOfNodeForExel.DateInt = row2.Timestamp
+			lampOfNodeForExel.NodeName = row2.LoudestNodeName
+			lampOfNodeForExel.Tabel = row2.Human.TabelNumber
+			lampOfNodeForExel.LampID = int64(NodeIdRange)
+			lampOfNodeForExel.Name = row2.Human.Name
+
+			lampOfNodeForExels = append(lampOfNodeForExels, lampOfNodeForExel)
+		}
+		// NodeID = NodeIdRange
+	}
+
+	sort.Slice(lampOfNodeForExels, func(i, j int) bool {
+		return lampOfNodeForExels[i].DateInt < lampOfNodeForExels[j].DateInt
+	})
+
+	for i := range lampOfNodeForExels {
+		lampOfNodeForExels[i].Id = PP
+		lampOfNodeForExels[i].DateString = time.UnixMilli(lampOfNodeForExels[i].DateInt).In(location).Format("02.01.2006 15:04:05")
+
+		PP++
+	}
+	//подготовить exl файл для каждого объекта
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			log.Error("Ошибка при закрытии файла", slog.String("error", err.Error()))
+		}
+	}()
+
+	//переименовать лист
+	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
+		return
+	}
+	//определить стиль
+	styleForText, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   false,
+			Color:  "000000",
+			Italic: false,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	styleForH, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   true,
+			Color:  "000000",
+			Italic: true,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"999999"},
+			Pattern: 1,
+		},
+	})
+	if err != nil {
+		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
+	}
+
+	//создать заголовки
+
+	for idx, row := range [][]interface{}{
+		{"Результат для узла:", nodeId},
+		{"№", "Id", "Табельный номер", "Имя", "Сильнейший узел", "Время локации"},
+	} {
+		cell, err := excelize.CoordinatesToCellName(1, idx+1)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(row), idx+2)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForH)
+
+	}
+
+	//вставить данные
+
+	for idx, row := range lampOfNodeForExels {
+
+		rowData := []interface{}{
+			row.Id,
+			row.LampID,
+			row.Tabel,
+			row.Name,
+			row.NodeName,
+			row.DateString,
+		}
+
+		cell, err := excelize.CoordinatesToCellName(1, idx+3)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		cell2, err := excelize.CoordinatesToCellName(len(rowData), idx+3)
+		if err != nil {
+			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
+			return
+		}
+		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
+			return
+		}
+		f.SetCellStyle("Данные", cell, cell2, styleForText)
+	}
+
+	if err := f.SaveAs("Report" + "_nodeloc.xlsx"); err != nil {
+		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
+	}
+
 }

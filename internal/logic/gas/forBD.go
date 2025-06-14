@@ -10,6 +10,7 @@ import (
 )
 
 func SaveGasBD(bd *db.SQLDatabase, log *slog.Logger, gasData []GasDataBD) error {
+	log.Info("Начало сохранения данных по газам в БД")
 	timeNow := time.Now().Unix() * 1000
 	for _, val := range gasData {
 		if val.Timestamp < (timeNow - 20000) {
@@ -29,6 +30,7 @@ func SaveGasBD(bd *db.SQLDatabase, log *slog.Logger, gasData []GasDataBD) error 
 			return err
 		}
 	}
+	log.Info("Данные по газам успешно сохранены в БД")
 	return nil
 }
 

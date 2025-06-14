@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"stratmastergodb/internal/config"
 	"stratmastergodb/internal/logger"
 	"sync"
 	"time"
@@ -54,7 +55,8 @@ func NewAPIClient(name, url, login, password string, https bool) *APIClient {
 }
 
 // GetToken возвращает токен авторизации для клиента. добавляет в структуру токен и время его получения
-func (c *APIClient) GetToken() error {
+func (c *APIClient) GetToken(cfg *config.Config) error {
+
 	// c.Mutex.Lock()
 	// defer c.Mutex.Unlock()
 	log := logger.GetLogger()
@@ -70,9 +72,20 @@ func (c *APIClient) GetToken() error {
 		log.Info("Токен истек начинается обновление токена")
 		token, err := c.RefreshTokens()
 		if err != nil {
+			for i := range cfg.Api {
+				if cfg.Api[i].Name == c.NameMine {
+					cfg.Api[i].Connected = false
+				}
+			}
 			return err
 		}
 		c.Token = token.AccessToken
+
+		for i := range cfg.Api {
+			if cfg.Api[i].Name == c.NameMine {
+				cfg.Api[i].Connected = true
+			}
+		}
 		return nil
 	}
 	// Получаем новый токен
@@ -80,11 +93,22 @@ func (c *APIClient) GetToken() error {
 	token, err := c.Auth()
 	if err != nil {
 		log.Info("Ошибка при получении токена")
+		for i := range cfg.Api {
+			if cfg.Api[i].Name == c.NameMine {
+				cfg.Api[i].Connected = false
+			}
+		}
 		return err
 	}
 	c.Token = token.AccessToken
 	c.ExpiresAt = time.Now().Add(time.Duration(token.ExpiresIn-100) * time.Second)
 	c.RefreshToken = token.RefreshToken
+
+	for i := range cfg.Api {
+		if cfg.Api[i].Name == c.NameMine {
+			cfg.Api[i].Connected = true
+		}
+	}
 	log.Info("Токен получен")
 	return nil
 }

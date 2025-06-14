@@ -252,15 +252,15 @@ type LampAdmin struct {
 
 //структура для API мониторинга данные из БД stratmaster (на выход)
 type RespStaffNotLocation struct {
-	ExternalID     int    `json:"external_id"`
-	Tabel          string `json:"tabel"`
-	NameStaff      string `json:"name"`
-	TimeStamp      int64  `json:"timestamp"`
-	Horizont       string `json:"horizont"`
-	StrongNode     int    `json:"strong_node"`
-	StrongNodeName string `json:"strong_node_name"`
-	Object         string `json:"object"`
-	Loc            string `json:"loc"`
+	ExternalID     int    `json:"external_id"`      // ID метки
+	Tabel          string `json:"tabel"`            // Табельный номер
+	NameStaff      string `json:"name"`             // ФИО сотрудника
+	TimeStamp      int64  `json:"timestamp"`        // Время последнего обновления метки
+	Horizont       string `json:"horizont"`         // Горизонт
+	StrongNode     int    `json:"strong_node"`      // Сильнейший узел
+	StrongNodeName string `json:"strong_node_name"` // Имя сильнейшего узла
+	Object         string `json:"object"`           // Имя объекта
+	Loc            string `json:"loc"`              //Участок
 }
 
 //Используется для формирования данных в эксель
@@ -272,4 +272,14 @@ type StaffNotLocForExel struct {
 	LastHardbitString string
 	Horizont          string
 	Loc               string
+}
+
+type StaffOfNodeForExel struct {
+	Id         int
+	LampID     int64
+	Name       string
+	Tabel      string
+	DateString string
+	DateInt    int64
+	NodeName   string
 }

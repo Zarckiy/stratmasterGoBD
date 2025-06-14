@@ -1,11 +1,18 @@
 api_clients:
  - name: "vorkuta"
    name_rus: "Воркутинская"
-   adress: "minepass.vork.severstal.severstalgroup.com"
+   adress: "minepass.vork.corp.local"
    https: false
    user: "stratmaster"
    password: "Str@t@S@f3ty"
    many: true
+   many_name:
+    - id: 1
+      name: "vorkutinskaya"
+      name_rus: "Воркутинская"
+    - id: 2
+      name: "zapolarnaya"
+      name_rus: "Заполярная"
    cma_val:
     CH4: 0.5
     CO: 1
@@ -14,7 +21,7 @@ api_clients:
    timezone : "Europe/Moscow"
  - name: "vorgashor"
    name_rus: "Воргашорская"
-   adress: "minepass.vorg.severstal.severstalgroup.com"
+   adress: "minepass.vorg.corp.local"
    https: false
    user: "stratmaster"
    password: "Str@t@S@f3ty"
@@ -27,7 +34,7 @@ api_clients:
    timezone : "Europe/Moscow"
  - name: "koms"
    name_rus: "Комсомольская"
-   adress: "minepass1.koms.severstal.severstalgroup.com"
+   adress: "minepass.koms.corp.local"
    https: false
    user: "stratmaster"
    password: "Str@t@S@f3ty"
@@ -38,18 +45,19 @@ api_clients:
     CO2: 1
     O2: 1 
    timezone : "Europe/Moscow"
-#  - name: "rpm"
-#    name_rus: "РиддерПолиМеталл"
-#    adress: "minepass.rpm"
-#    https: false
-#    user: "stratmaster"
-#    password: "Str@t@S@f3ty"
-#    many: false 
-#    cma_val:
-#     CH4: 0.5
-#     CO: 1
-#     CO2: 1
-#     O2: 1
+ - name: "rpm"
+   name_rus: "РиддерПолиМеталл"
+   adress: "minepass.rpm"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false 
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1
+   timezone : "Asia/Almaty"
 #  - name: "shdnk-1"
 #    adress: "minepass.shdnk-1.erg.kz"
 #    https: true  
@@ -61,18 +69,19 @@ api_clients:
 #     CO: 20
 #     CO2: 1
 #     O2: 1
-#  - name: "novazinc"
-#    name_rus: "Новоцинк"
-#    adress: "minepass.novazinc"
-#    https: false
-#    user: "stratmaster"
-#    password: "Str@t@S@f3ty"
-#    many: false 
-#    cma_val:
-#     CH4: 0.5
-#     CO: 1
-#     CO2: 1
-#     O2: 1
+ - name: "novazinc"
+   name_rus: "Новоцинк"
+   adress: "minepass.novazinc"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false 
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1
+   timezone : "Asia/Almaty"
 #  - name: "shdnk-2"
 #    name_rus: "ШДНК-2"
 #    adress: "minepass.shdnk-2.erg.kz"
@@ -94,6 +103,7 @@ database:
   driver: "postgres" #postgres или  mysql
 app:
   port: 8080
+  my_ip: "localhost" #IP адрес сервера, на котором запущено приложение
   log_level: "debug" #debug, info, warn, error, fatal
   log_format: "text" #text или json
   log_file: "stdout" #stdout для вывода в консоль

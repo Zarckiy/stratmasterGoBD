@@ -19,6 +19,7 @@ func (n *Nodes) DistributeNodes(nodes *ResponseNode, log *slog.Logger) {
 	date := time.Now().UnixMilli()
 	var nc NodeC
 	var na NodeA
+
 	for _, node := range nodes.Data {
 		switch node.Net_object_type {
 		case "POINT_C":
@@ -57,6 +58,10 @@ func (n *Nodes) DistributeNodes(nodes *ResponseNode, log *slog.Logger) {
 			if node.LastData.BatteryVoltage > 200 {
 				n.NodeCBat25 = append(n.NodeCBat25, nc)
 			}
+
+			if node.LastData.ParentRSSI < -78 {
+				n.RelocationC = append(n.RelocationC, nc)
+			}
 		case "POINT_A":
 			na.BatteryPercent = node.LastData.BatteryPercent
 			na.BatteryVoltage = node.LastData.BatteryVoltage
@@ -93,21 +98,26 @@ func (n *Nodes) DistributeNodes(nodes *ResponseNode, log *slog.Logger) {
 }
 
 func (n *Nodes) NotWorkingNodesCFromA() {
-	n.AforC = make(map[int][]*ChildNodes)
+	fmt.Printf("NodeAAA: %d, NodeC: %d\n", len(n.NodeA), len(n.NodeC))
+	n.AforC = map[int]*AforNodes{}
 	for _, val := range n.NodeA {
 		if _, exists := n.AforC[val.SourceNodeAddress]; !exists {
 			// slog.Info("Присваиваем n.AforC []*ChildNodes{}")
-			n.AforC[val.SourceNodeAddress] = []*ChildNodes{}
+			n.AforC[val.SourceNodeAddress] = &AforNodes{}
+			n.AforC[val.SourceNodeAddress].Name = val.Name
 		}
 		for _, valC := range n.NodeC {
 			if val.SourceNodeAddress == valC.RootNodeAddress {
-				childNode := &ChildNodes{
+
+				child := ChildNodes{
+
 					SourceNodeAddress: valC.SourceNodeAddress,
 					Heartbeat:         valC.Heartbeat,
 					ParentRSSI:        valC.ParentRSSI,
 					RoutingParent:     valC.RoutingParent,
 				}
-				n.AforC[val.SourceNodeAddress] = append(n.AforC[val.SourceNodeAddress], childNode)
+
+				n.AforC[val.SourceNodeAddress].Child = append(n.AforC[val.SourceNodeAddress].Child, child)
 			}
 		}
 	}
@@ -134,10 +144,12 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 			return nil, fmt.Errorf("ошибка при разборе JSON: %v, URL: %s", err, url)
 		}
 
+		log.Info("Получение данных по узлам завершено", slog.Int("Количество узлов", len(resp.Data)))
 		return resp, nil
 	} else {
 		return nil, fmt.Errorf("токен не получен получение даных не возможно")
 	}
+
 }
 
 // GetCNodesAdmin предназначена для получения данных из админки полного списка узлов С
@@ -145,11 +157,12 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 // также используется для внесения изменений в таблицу с первым появлением в качестве комментария с произошедшими изменениями
 // принимает на вход структуру api.APIClient для использования в запросе
 // возвращает структуру NodesAdmin и ошибку
-func GetNodesAdminMP(apcl *api.APIClient) (*RespNodeAdmin, error) {
+func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger) (*RespNodeAdmin, error) {
 	resp := &RespNodeAdmin{}
 	// var log = logger.GetLogger()
-	// log.Info("начало получения данных по узлам из админки")
+	log.Info("начало получения данных по узлам из админки")
 	if apcl.Token != "" {
+		log.Info("работаем с ", slog.String("Имя узла", apcl.NameMine))
 		url, err := common.GenerateURL(apcl.URL, "nodesAdmin", apcl.Https)
 		if err != nil {
 			return nil, err

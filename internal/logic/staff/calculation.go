@@ -11,16 +11,22 @@ import (
 	"time"
 )
 
-func (s *RespStaff) NotLocation(*RespStaff) error {
+func (s *RespStaffNotLocation) NotLocation(apistaf Staff, key string) {
 	dateNow := time.Now().UnixMilli()
 
-	for _, val := range s.Data {
-		if (dateNow - val.Timestamp) > 900000 {
-			fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
-		}
+	if apistaf.Timestamp < dateNow-3600000 && apistaf.Timestamp > 0 {
+		s.ExternalID = apistaf.StrataNodeAddress
+		s.Tabel = apistaf.TabelNumber
+		s.Horizont = apistaf.LayerName
+		s.Loc = apistaf.Sector
+		s.NameStaff = apistaf.LastName + " " + apistaf.FirstName + " " + apistaf.MiddleName
+		s.Object = key
+		s.StrongNode = apistaf.LoudestNode
+		s.StrongNodeName = apistaf.LoudestNodeName
+		s.TimeStamp = apistaf.Timestamp
+
 	}
 
-	return nil
 }
 
 // GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе для
@@ -57,7 +63,7 @@ func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 		if err != nil {
 			return nil, err
 		}
-
+		log.Info("Получены данные по меткам на данный момент")
 		return resp, nil
 	} else {
 		return nil, fmt.Errorf("токен не получен получение даных не возможно")

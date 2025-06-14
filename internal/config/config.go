@@ -22,14 +22,23 @@ type DataBaseConfig struct {
 }
 
 type ApiConfig struct {
-	Name     string             `yaml:"name"`
-	NameRus  string             `yaml:"name_rus"`
-	Adress   string             `yaml:"adress"`
-	Https    bool               `yaml:"https"`
-	User     string             `yaml:"user"`
-	Password string             `yaml:"password"`
-	Cma      map[string]float32 `yaml:"cma_val"`
-	TimeZone string             `yaml:"timezone"`
+	Name      string             `yaml:"name"`
+	NameRus   string             `yaml:"name_rus"`
+	Adress    string             `yaml:"adress"`
+	Https     bool               `yaml:"https"`
+	User      string             `yaml:"user"`
+	Password  string             `yaml:"password"`
+	Cma       map[string]float32 `yaml:"cma_val"`
+	TimeZone  string             `yaml:"timezone"`
+	Connected bool               `yaml:"connected"`
+	Many      bool               `yaml:"many"`      // флаг для работы с несколькими шахтами
+	ManyName  []ManyName         `yaml:"many_name"` // список шахт для работы с несколькими шахтами
+}
+
+type ManyName struct {
+	Id      int    `yaml:"id"`
+	Name    string `yaml:"name"`
+	NameRus string `yaml:"name_rus"`
 }
 
 type AppConfig struct {
@@ -41,6 +50,7 @@ type AppConfig struct {
 	TimeOutToken   int    `yaml:"timeout_token"`
 	TimeOutBat     int    `yaml:"time_for_bat"`
 	Port           int    `yaml:"port"`
+	MyIP           string `yaml:"my_ip"`
 	TimeHistoryGas int    `yaml:"time_history_gas"`
 	ReportGas      int    `yaml:"report_gas"`
 }

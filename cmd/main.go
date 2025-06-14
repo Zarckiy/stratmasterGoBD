@@ -34,7 +34,7 @@ var noda = make(map[string]*nodes.Nodes)
 var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хранения данных по узлам из админки MP
 var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
 // var lampForNode *staff.StaffForDB
-var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
+// var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
 var GasDataBD []gas.GasDataBD
 var TreeNodesMap = make(map[string]*tree.NodeData) //карта для хранения данных по узлам из админки MP
@@ -80,7 +80,7 @@ func main() {
 
 	startAPP(database, log, cfg)
 
-	reports.GenerateReportsBat(cfg, database, log)
+	// reports.GenerateReportsBat(cfg, database, log)
 
 	// reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
 
@@ -123,7 +123,7 @@ func main() {
 	// Запускаем горутину для получения токенов
 	go func() {
 		for range tickerToken.C {
-			getAllTokens(apiClients, log)
+			getAllTokens(apiClients, log, cfg)
 		}
 	}()
 	// Запускаем горутину для выполнения функций по таймеру
@@ -131,53 +131,54 @@ func main() {
 	go func() {
 		for range ticker.C {
 			//getAllTokens(apiClients, log)
-			getAllNodes(apiClients, log)
-			getAllStaff(apiClients, log)
+			getAllNodes(apiClients, log, cfg)
+			getAllStaff(apiClients, log, cfg)
 
 			saveNodes(database, log)
-			saveStaff(database, log)
+			// saveStaff(database, log)
 
 			gasWork(apiClients, log, cfg, database)
-			treeWork(apiClients, log, database)
-			for key, val := range noda {
-				fmt.Println("key noda = ", key)
-				val.NotWorkingNodesCFromA()
-			}
+			treeWork(apiClients, log, database, cfg)
+			// for _, val := range noda {
+			// 	// fmt.Println("key noda = ", key)
+			// 	val.NotWorkingNodesCFromA()
+			// }
 
-			for key, node := range noda {
-				fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
-				fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
-				fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
-				fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
-				fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
-				fmt.Printf("noda[%s].ЭП: %d\n", key, len(node.NodeCBat))
-				fmt.Printf("noda[%s].ЭП255: %d\n", key, len(node.NodeCBat25))
-				//fmt.Println(node.NodeCBat)
-				fmt.Println(node.NodeCBat25)
-			}
+			// for key, node := range noda {
+			// 	fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
+			// 	fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
+			// 	fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
+			// 	fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
+			// 	fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
+			// 	fmt.Printf("noda[%s].ЭП: %d\n", key, len(node.NodeCBat))
+			// 	fmt.Printf("noda[%s].ЭП255: %d\n", key, len(node.NodeCBat25))
+			// 	//fmt.Println(node.NodeCBat)
+			// 	fmt.Println(node.NodeCBat25)
+			// }
 		}
 	}()
 
 	// Регистрация маршрутов
-	http.HandleFunc("/api/v1/lampForNode", func(w http.ResponseWriter, r *http.Request) {
-		handlers.CalculationHandler(apiClients[0], log, w, r) // Передаем первый API клиент и логгер
-	})
-	http.HandleFunc("/api/v1/gas", func(w http.ResponseWriter, r *http.Request) {
+	http.HandleFunc("/api/v1/lampForNode", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		handlers.CalculationHandler(apiClients, log, cfg, w, r) // Передаем первый API клиент и логгер
+	}))
+	http.HandleFunc("/api/v1/gas", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		handlers.CalculationGasNowHandler(GasDataBD, log, w, r) // Передаем первый API клиент и логгер
-	})
-	http.HandleFunc("/api/v1/gas/excel", func(w http.ResponseWriter, r *http.Request) {
-		handlers.GasDataToExcelHandler(database, cfg, log, w, r)
-	})
-	http.HandleFunc("/api/v1/node/tree", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	http.HandleFunc("/api/v1/gas/excel", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		reports.GenerateReportsGas(cfg, log, database)
+		handlers.RespGasDataToExcelHandler(cfg, log, w, r)
+	}))
+	http.HandleFunc("/api/v1/node/tree", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		handlers.RespNodeTreeHandler(database, log, cfg, w, r)
-	})
-	http.HandleFunc("/api/v1/node", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	http.HandleFunc("/api/v1/node", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		handlers.RespNodeNowHandler(noda, w, r)
-	})
-	http.HandleFunc("/api/v1/staff", func(w http.ResponseWriter, r *http.Request) {
-		handlers.RespStaffNowHandler(database, log, w, r)
-	})
-	http.HandleFunc("/api/v1/startcalcbat", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	http.HandleFunc("/api/v1/staff", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespStaffNowVarHandler(apiStaffResponses, log, w, r)
+	}))
+	http.HandleFunc("/api/v1/startcalcbat", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		if isRunning {
 			mu.Unlock()
@@ -209,16 +210,40 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK) // HTTP 200 OK
 		json.NewEncoder(w).Encode(response)
-	})
-	http.HandleFunc("/api/v1/report/nodes", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	http.HandleFunc("/api/v1/report/nodes", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
 		handlers.RespNodeReportsExcelHandler(w, r)
-	})
+	}))
+	http.HandleFunc("/api/v1/report/lampofnode", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespLampOfNodeExcelHandler(w, r)
+	}))
+	http.HandleFunc("/api/v1/report/bats", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		reports.GenerateReportsBat(cfg, database, log)
+		handlers.RespBatsExelHandler(w, r)
+	}))
+	http.HandleFunc("/api/v1/bats/runung", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		running := isRunning
+		mu.Unlock()
+
+		response := map[string]bool{
+			"isRunning": running,
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(response)
+	}))
+	http.HandleFunc("/api/v1/config", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespConfigHandler(cfg, w, r)
+
+	}))
 
 	// Запуск HTTP-сервера
 	port := cfg.App.Port
+	Adrr := cfg.App.MyIP
 	log.Info("Сервер запущен на порту " + strconv.Itoa(port))
-	if err := http.ListenAndServe(":"+strconv.Itoa(port), nil); err != nil {
+	if err := http.ListenAndServe(Adrr+":"+strconv.Itoa(port), nil); err != nil {
 		log.Error("Error", slog.String("Ошибка при запуске HTTP-сервера", err.Error()))
 	}
 	// Блокируем основной поток, чтобы программа не завершилась
@@ -226,9 +251,9 @@ func main() {
 }
 
 // TODO: Переписать функцию executeTasks для получения данных по API
-func getAllTokens(apiClients []*api.APIClient, log *slog.Logger) {
+func getAllTokens(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
 	for _, client := range apiClients {
-		err := client.GetToken()
+		err := client.GetToken(cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении токена для клиента ", client.NameMine))
 			log.Error("Error", slog.String("Ошибка при получении токена для клиента ", err.Error()))
@@ -238,37 +263,94 @@ func getAllTokens(apiClients []*api.APIClient, log *slog.Logger) {
 	fmt.Println("time.Now():\n", time.Now())
 }
 
-func getAllNodes(apiClients []*api.APIClient, log *slog.Logger) {
+func getAllNodes(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
+
 	for _, apiClient := range apiClients {
+
+		cfgMany := &config.ApiConfig{}
+
+		var i int = 0
 		apiResponse, err := nodes.GetDataNodes(apiClient)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента из getAllNodes ", err.Error()))
 		} else {
-			apiResponse.Name = apiClient.NameMine
-			apiNodeResponses[apiClient.NameMine] = apiResponse
+			for _, val := range cfg.Api {
+				if val.Name == apiClient.NameMine {
+					if val.Many {
+						cfgMany = &val
+						break
+					}
+				}
+				i++
+			}
+			if !cfgMany.Many {
+				apiResponse.Name = apiClient.NameMine
+				apiNodeResponses[apiResponse.Name] = apiResponse
+			} else {
+				for _, cfgVal := range cfgMany.ManyName {
+					apiResponsLayer := &nodes.ResponseNode{}
+					for _, val := range apiResponse.Data {
+						if val.Layer_id == cfgVal.Id {
+							apiResponsLayer.Data = append(apiResponsLayer.Data, val)
+						}
+					}
+					apiResponsLayer.Name = cfgVal.Name
+					apiNodeResponses[apiResponsLayer.Name] = apiResponsLayer
+				}
+			}
 		}
-
 	}
 
 	for i, apiResponse := range apiNodeResponses {
 		noda[i] = &nodes.Nodes{}
 		noda[i].DistributeNodes(apiResponse, log)
+		noda[i].NotWorkingNodesCFromA()
 	}
 }
 
-func getAllStaff(apiClients []*api.APIClient, log *slog.Logger) {
+func getAllStaff(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
+	var wg sync.WaitGroup
+	var mu sync.Mutex // Для безопасной записи в apiStaffResponses
+
 	for _, apiClient := range apiClients {
-		apiResponse, err := staff.GetDataStaff(apiClient)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
-		} else {
-			apiResponse.Name = apiClient.NameMine
-			apiStaffResponses[apiClient.NameMine] = apiResponse
-		}
-
+		wg.Add(1)
+		go func(client *api.APIClient) {
+			defer wg.Done()
+			cfgMany := &config.ApiConfig{}
+			apiResponse, err := staff.GetDataStaff(client)
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при получении данных по персоналу для клиента ", err.Error()))
+				return
+			}
+			for _, val := range cfg.Api {
+				if val.Name == client.NameMine {
+					if val.Many {
+						cfgMany = &val
+						break
+					}
+				}
+			}
+			mu.Lock()
+			if !cfgMany.Many {
+				apiResponse.Name = client.NameMine
+				apiStaffResponses[apiResponse.Name] = apiResponse
+			} else {
+				for _, cfgVal := range cfgMany.ManyName {
+					apiRespLayer := &staff.RespStaff{}
+					for _, val := range apiResponse.Data {
+						if val.LayerID == cfgVal.Id {
+							apiRespLayer.Data = append(apiRespLayer.Data, val)
+						}
+					}
+					apiRespLayer.Name = cfgVal.Name
+					apiStaffResponses[apiRespLayer.Name] = apiRespLayer
+				}
+			}
+			mu.Unlock()
+		}(apiClient)
 	}
+	wg.Wait()
 }
-
 func saveNodes(db *db.SQLDatabase, log *slog.Logger) {
 	insertNodeNWCSQL := `
     INSERT INTO info.nodes_c_nw_tmp (source_node_address, battery_voltage, battery_percent, 
@@ -435,56 +517,56 @@ func saveNodes(db *db.SQLDatabase, log *slog.Logger) {
 	// }
 }
 
-func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
+// func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 
-	// insertStaffSQL := `
-	// 	INSERT INTO info.all_nodes_c_first_time (source_node_address,net_object_type,mine_name,createddate,note)
-	// 	VALUES ($1,$2,$3,$4,$5)
-	// `
+// 	// insertStaffSQL := `
+// 	// 	INSERT INTO info.all_nodes_c_first_time (source_node_address,net_object_type,mine_name,createddate,note)
+// 	// 	VALUES ($1,$2,$3,$4,$5)
+// 	// `
 
-	// INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
-	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
-	dateNow := time.Now().UnixMilli()
+// 	// INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
+// 	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
+// 	dateNow := time.Now().UnixMilli()
 
-	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id, loc)
-	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
+// 	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id, loc)
+// 	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
 
-	arrayTablesForTrunc := []string{"info.staff_not_location"}
-	for _, val := range arrayTablesForTrunc {
-		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
-		_, err := db.Exec(truncTable)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при очистке таблицы персонала", err.Error()))
-		} else {
-			log.Info("Таблица персонала очищена" + val)
-		}
-	}
+// 	arrayTablesForTrunc := []string{"info.staff_not_location"}
+// 	for _, val := range arrayTablesForTrunc {
+// 		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
+// 		_, err := db.Exec(truncTable)
+// 		if err != nil {
+// 			log.Error("Error", slog.String("Ошибка при очистке таблицы персонала", err.Error()))
+// 		} else {
+// 			log.Info("Таблица персонала очищена" + val)
+// 		}
+// 	}
 
-	for name, staff := range apiStaffResponses {
-		// log.Info("name: ", slog.String("name", name))
-		// staff.NotLocation(staff)
+// 	for name, staff := range apiStaffResponses {
+// 		// log.Info("name: ", slog.String("name", name))
+// 		// staff.NotLocation(staff)
 
-		for _, val := range staff.Data {
-			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
-				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
-				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress, val.Sector)
+// 		for _, val := range staff.Data {
+// 			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
+// 				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
+// 				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress, val.Sector)
 
-				if err != nil {
-					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
-				} else {
-					// log.Info("Фонарь сохранен в БД")
-					sql.Close()
-				}
+// 				if err != nil {
+// 					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
+// 				} else {
+// 					// log.Info("Фонарь сохранен в БД")
+// 					sql.Close()
+// 				}
 
-			}
-		}
-	}
-}
+// 			}
+// 		}
+// 	}
+// }
 
 // getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
 func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger) {
 	for _, apiClient := range apiClient {
-		resp, err := nodes.GetNodesAdminMP(apiClient)
+		resp, err := nodes.GetNodesAdminMP(apiClient, log)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
 		} else {
@@ -625,25 +707,55 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 	}
 }
 
-func getAllGas(apiClients []*api.APIClient, log *slog.Logger) {
-	if GasMap == nil {
-		GasMap = make(map[string]*gas.ResponseGasData)
-	}
+func getAllGas(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+
+	GasMap = make(map[string]*gas.ResponseGasData)
+
 	for _, apiClient := range apiClients {
-		apiResponse, err := gas.GetGasData(apiClient)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
-		} else {
-			// apiResponse.Name = apiClient.NameMine
-			GasMap[apiClient.NameMine] = apiResponse
-		}
+		wg.Add(1)
+		go func(client *api.APIClient) {
+			defer wg.Done()
+			cfgMany := &config.ApiConfig{}
+			apiResponse, err := gas.GetGasData(client)
+			if err != nil {
+				log.Error("Error", slog.String("Ошибка при получении данных по газу для клиента ", err.Error()))
+				return
+			}
+			for _, val := range cfg.Api {
+				if val.Name == client.NameMine {
+					if val.Many {
+						cfgMany = &val
+						break
+					}
+				}
+			}
+			mu.Lock()
+			if !cfgMany.Many {
+				GasMap[client.NameMine] = apiResponse
+			} else {
+				for _, cfgVal := range cfgMany.ManyName {
+					apiRespLayer := &gas.ResponseGasData{}
+					for _, val := range apiResponse.Data.Data {
+						if val.LayerID == cfgVal.Id {
+							apiRespLayer.Data.Data = append(apiRespLayer.Data.Data, val)
+						}
+					}
+
+					GasMap[cfgVal.Name] = apiRespLayer
+				}
+			}
+			mu.Unlock()
+		}(apiClient)
 	}
+	wg.Wait()
 }
 
 func gasWork(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, database *db.SQLDatabase) {
 	var err error
-	getAllGas(apiClients, log)
-	GasDataBD, err = gas.CalcAlarm(GasMap, cfg)
+	getAllGas(apiClients, log, cfg)
+	GasDataBD, err = gas.CalcAlarm(GasMap, cfg, log)
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при расчете данных по газоанализаторам", err.Error()))
 	}
@@ -652,19 +764,49 @@ func gasWork(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, 
 	gas.DeleteGasBD(database, log, cfg)
 }
 
-func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase) {
+func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase, cfg *config.Config) {
 	// var err error
-
+	log.Info("Начало работы с деревом узлов")
 	for _, apiapiClients := range apiClients {
+		cfgMany := &config.ApiConfig{}
 		apiResponse, err := tree.GetTree(apiapiClients)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+			return
 		} else {
+			for _, val := range cfg.Api {
+				if val.Name == apiapiClients.NameMine {
+					if val.Many {
+						cfgMany = &val
+						break
+					}
+				}
+			}
+			if !cfgMany.Many {
+				TreeNodesMap[apiapiClients.NameMine] = apiResponse
+
+			} else {
+				for _, cfgVal := range cfgMany.ManyName {
+					apiRespLayer := &tree.NodeData{}
+					for _, val := range apiResponse.Data {
+						if val.Self.LayerID == cfgVal.Id {
+							node := tree.Node{
+								Self:   val.Self,
+								Parent: val.Parent,
+								RSSI:   val.RSSI,
+								Hops:   val.Hops,
+							}
+							apiRespLayer.Data = append(apiRespLayer.Data, node)
+						}
+					}
+					TreeNodesMap[cfgVal.Name] = apiRespLayer
+				}
+
+			}
 			// TreeNodes = apiapiClients.NameMine
-			TreeNodesMap[apiapiClients.NameMine] = apiResponse
 		}
 	}
-
+	log.Info("Сохранение дерева узлов в БД")
 	err := tree.SavaTree(db, TreeNodesMap)
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при сохранении данных по дереву", err.Error()))
@@ -709,9 +851,9 @@ func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
 func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	// var err error
 	//Получение токенов на всех клиентов объявленных в конфиге
-	getAllTokens(apiClients, log)
+	getAllTokens(apiClients, log, cfg)
 	//получение данных для всех клиентов
-	getAllNodes(apiClients, log)
+	getAllNodes(apiClients, log, cfg)
 
 	// fmt.Println("lampForNode: ", lampForNode)
 	// временнр ---
@@ -722,38 +864,56 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	GetNodesBDBatTmp(database, log)
 
 	//получение данных по персоналу
-	getAllStaff(apiClients, log)
+	getAllStaff(apiClients, log, cfg)
 
 	gasWork(apiClients, log, cfg, database)
 	//сохранение данных в БД
 
-	treeWork(apiClients, log, database)
+	treeWork(apiClients, log, database, cfg)
+
+	// for key, val := range noda {
+	// 	fmt.Println("key noda = ", key)
+	// 	val.NotWorkingNodesCFromA()
+	// }
 
 	saveNodes(database, log)
-	saveStaff(database, log)
+	// saveStaff(database, log)
 	//-----------
 	//временный код для вывода инфы по объектам
-	for key, node := range noda {
-		fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
-		fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
-		fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
-		fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
-		fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
-		// fmt.Printf()
-		// fmt.Println(node.NodeCBat25)
-		// fmt.Println(node.AforC)
-		// for key2, ac := range node.AforC {
-		// 	fmt.Println(key2)
-		// 	for _, ch := range ac {
-		// 		fmt.Printf(" ид: %d. время: %d, RSSI: %d, родитель: %d. \n", ch.SourceNodeAddress, ch.Heartbeat, ch.ParentRSSI, ch.RoutingParent)
-		// 	}
-		// 	fmt.Println()
-		// }
-		// for _, val := range apiStaffResponses {
-		// 	for _, val2 := range val.Data {
-		// 		fmt.Println(val2.FirstName, " ", val2.LastName)
-		// 	}
-		// }
-	}
+	// for key, node := range noda {
+	// 	fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
+	// 	fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
+	// 	fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
+	// 	fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
+	// 	fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
+	// 	// fmt.Printf()
+	// 	// fmt.Println(node.NodeCBat25)
+	// 	// fmt.Println(node.AforC)
+	// 	// for key2, ac := range node.AforC {
+	// 	// 	fmt.Println(key2)
+	// 	// 	for _, ch := range ac {
+	// 	// 		fmt.Printf(" ид: %d. время: %d, RSSI: %d, родитель: %d. \n", ch.SourceNodeAddress, ch.Heartbeat, ch.ParentRSSI, ch.RoutingParent)
+	// 	// 	}
+	// 	// 	fmt.Println()
+	// 	// }
+	// 	// for _, val := range apiStaffResponses {
+	// 	// 	for _, val2 := range val.Data {
+	// 	// 		fmt.Println(val2.FirstName, " ", val2.LastName)
+	// 	// 	}
+	// 	// }
+	// }
 
+}
+
+func withCORS(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		handler(w, r)
+	}
 }

@@ -241,9 +241,10 @@ type Nodes struct {
 	NodeC       []NodeC
 	NotWorkingA []NodeA
 	NotWorkingC []NodeC
-	AforC       map[int][]*ChildNodes
+	AforC       map[int]*AforNodes
 	NodeCBat    []NodeC
 	NodeCBat25  []NodeC
+	RelocationC []NodeC
 }
 
 type ChildNodes struct {
@@ -251,6 +252,11 @@ type ChildNodes struct {
 	Heartbeat         int64 //время последнего пинга
 	ParentRSSI        int   //RSSI родительского узла
 	RoutingParent     int   //ид родительского узла маршрутизации
+}
+
+type AforNodes struct {
+	Name  string       //имя узла
+	Child []ChildNodes //дети узла
 }
 
 type ResponseNodeNow struct {
