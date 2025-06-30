@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"stratmastergodb/internal/config"
 	"stratmastergodb/internal/logger"
@@ -231,7 +232,22 @@ func MakeGetRequest(apcl *APIClient, url string) ([]byte, error) {
 	req.Header.Set("Accept", "application/json")
 	req.Header.Add("Authorization", "Bearer "+apcl.Token)
 
-	response, err := client.Do(req)
+	var response *http.Response
+	for attempt := 1; attempt <= 5; attempt++ {
+		response, err = client.Do(req)
+		if err == nil {
+			break
+		}
+		if attempt < 5 {
+			logger.GetLogger().Warn(
+				"Ошибка при выполнении GET-запроса",
+				slog.String("url", url),
+				slog.Int("attempt", attempt),
+				slog.String("error", err.Error()),
+			)
+			time.Sleep(3 * time.Second)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

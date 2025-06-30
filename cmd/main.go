@@ -44,7 +44,6 @@ func main() {
 	cfg, err := config.NewConfig("config/config.yaml")
 	if err != nil {
 		panic(err)
-
 	}
 
 	//инициализация логгера
@@ -53,36 +52,26 @@ func main() {
 		panic(err)
 	}
 	log := logger.GetLogger()
-
 	log.Info("Запуск приложения")
 	fmt.Println("timenow:\n", time.Now())
-
 	err = common.GenerateNameForGas(cfg)
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при переименовании газа", err.Error()))
 		panic(err)
 	}
-
 	//инициализация клиентов из конфига
 	for _, client := range cfg.Api {
 		apiClient := api.NewAPIClient(client.Name, client.Adress, client.User, client.Password, client.Https)
 		apiClients = append(apiClients, apiClient)
 	}
-
 	//инициализация БД
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", cfg.DataBase.Host, cfg.DataBase.Port, cfg.DataBase.User, cfg.DataBase.Password, cfg.DataBase.DbName)
 	database, err := db.NewSQLDatabase(cfg.DataBase.Driver, dsn)
-
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при подключении к БД ", err.Error()))
 	}
 	//defer database.Close()
-
-	startAPP(database, log, cfg)
-
-	// reports.GenerateReportsBat(cfg, database, log)
-
-	// reports.GenerateReportsNodes(cfg, noda, apiStaffResponses, database, log)
+	go startAPP(database, log, cfg)
 
 	// // Проверка подключения к базе данных
 	// err = database.Ping()
@@ -130,13 +119,11 @@ func main() {
 	// получение данных по узлам, газам, персоналу и сохранение в БД
 	go func() {
 		for range ticker.C {
-			//getAllTokens(apiClients, log)
+
 			getAllNodes(apiClients, log, cfg)
 			getAllStaff(apiClients, log, cfg)
-
-			saveNodes(database, log)
-			// saveStaff(database, log)
-
+			go saveStaff(database, log)
+			go saveNodes(database, log)
 			gasWork(apiClients, log, cfg, database)
 			treeWork(apiClients, log, database, cfg)
 			// for _, val := range noda {
@@ -272,7 +259,7 @@ func getAllNodes(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Conf
 		var i int = 0
 		apiResponse, err := nodes.GetDataNodes(apiClient)
 		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении данных для клиента из getAllNodes ", err.Error()))
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента из getAllNodes ", err.Error()), "имя объекта ", apiClient.NameMine)
 		} else {
 			for _, val := range cfg.Api {
 				if val.Name == apiClient.NameMine {
@@ -352,6 +339,7 @@ func getAllStaff(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Conf
 	wg.Wait()
 }
 func saveNodes(db *db.SQLDatabase, log *slog.Logger) {
+	log.Info("Сохранение узлов в БД ")
 	insertNodeNWCSQL := `
     INSERT INTO info.nodes_c_nw_tmp (source_node_address, battery_voltage, battery_percent, 
 	root_node_address, routing_hops_count, timing_hops_count, routing_parent, timing_parent, 
@@ -517,51 +505,51 @@ func saveNodes(db *db.SQLDatabase, log *slog.Logger) {
 	// }
 }
 
-// func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
+func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 
-// 	// insertStaffSQL := `
-// 	// 	INSERT INTO info.all_nodes_c_first_time (source_node_address,net_object_type,mine_name,createddate,note)
-// 	// 	VALUES ($1,$2,$3,$4,$5)
-// 	// `
+	// insertStaffSQL := `
+	// 	INSERT INTO info.all_nodes_c_first_time (source_node_address,net_object_type,mine_name,createddate,note)
+	// 	VALUES ($1,$2,$3,$4,$5)
+	// `
 
-// 	// INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
-// 	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
-// 	dateNow := time.Now().UnixMilli()
+	// INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,string_node_name,horizont,"object")
+	// VALUES (11,'vv',111,2133442,'bbb','bbb','vol')
+	dateNow := time.Now().UnixMilli()
 
-// 	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id, loc)
-// 	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
+	sql := `INSERT INTO info.staff_not_location (tabel,"name","timestamp",strong_node,strong_node_name,horizont,"object", external_id, loc)
+	 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
 
-// 	arrayTablesForTrunc := []string{"info.staff_not_location"}
-// 	for _, val := range arrayTablesForTrunc {
-// 		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
-// 		_, err := db.Exec(truncTable)
-// 		if err != nil {
-// 			log.Error("Error", slog.String("Ошибка при очистке таблицы персонала", err.Error()))
-// 		} else {
-// 			log.Info("Таблица персонала очищена" + val)
-// 		}
-// 	}
+	arrayTablesForTrunc := []string{"info.staff_not_location"}
+	for _, val := range arrayTablesForTrunc {
+		truncTable := fmt.Sprintf("TRUNCATE TABLE %s restart identity", val)
+		_, err := db.Exec(truncTable)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при очистке таблицы персонала", err.Error()))
+		} else {
+			log.Info("Таблица персонала очищена" + val)
+		}
+	}
 
-// 	for name, staff := range apiStaffResponses {
-// 		// log.Info("name: ", slog.String("name", name))
-// 		// staff.NotLocation(staff)
+	for name, staff := range apiStaffResponses {
+		// log.Info("name: ", slog.String("name", name))
+		// staff.NotLocation(staff)
 
-// 		for _, val := range staff.Data {
-// 			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
-// 				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
-// 				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress, val.Sector)
+		for _, val := range staff.Data {
+			if ((dateNow - val.Timestamp) > 900000) && val.Timestamp != 0 {
+				// fmt.Println("Staff ID: ", val.SourceNodeAddress, " - not location")
+				sql, err := db.Query(sql, val.TabelNumber, val.FirstName+" "+val.LastName, val.Timestamp, val.LoudestNode, val.LoudestNodeName, val.LayerName, name, val.SourceNodeAddress, val.Sector)
 
-// 				if err != nil {
-// 					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
-// 				} else {
-// 					// log.Info("Фонарь сохранен в БД")
-// 					sql.Close()
-// 				}
+				if err != nil {
+					log.Error("Error", slog.String("id:", strconv.Itoa(val.SourceNodeAddress)), slog.String("Ошибка при сохранении фонаря в БД node.staff_not_location", err.Error()))
+				} else {
+					// log.Info("Фонарь сохранен в БД")
+					sql.Close()
+				}
 
-// 			}
-// 		}
-// 	}
-// }
+			}
+		}
+	}
+}
 
 // getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
 func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger) {
@@ -827,19 +815,21 @@ func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
 	// }
 	// isRunning = true
 	// mu.Unlock()
+	getAllNodesAdmin(apiClients, log)
+	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	nodesAdminMy = nil
+	GetNodesBDBatTmp(database, log)
 
-	maxRetries := 3
+	maxRetries := 2
 	for retries := 0; retries < maxRetries; retries++ {
-		getAllNodesAdmin(apiClients, log)
-		addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-		nodesAdminMy = nil
-		GetNodesBDBatTmp(database, log)
+		log.Info("Попытка получения истории узла, попытка номер: ", slog.Int("Попытка", retries+1))
 		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
 			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
 			continue
 		}
+		retries = 0
 		break // Выход из цикла, если ошибок нет
 	}
 
@@ -877,7 +867,7 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	// }
 
 	saveNodes(database, log)
-	// saveStaff(database, log)
+	go saveStaff(database, log)
 	//-----------
 	//временный код для вывода инфы по объектам
 	// for key, node := range noda {

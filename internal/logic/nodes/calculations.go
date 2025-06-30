@@ -10,6 +10,7 @@ import (
 	"stratmastergodb/internal/common"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logger"
+	"sync"
 	"time"
 )
 
@@ -127,7 +128,7 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 	resp := &ResponseNode{}
 	var log = logger.GetLogger()
 
-	log.Info("Отправка запроса на получение данных по узлам из GetDataNodes")
+	log.Info("Отправка запроса на получение данных по узлам из GetDataNodes", slog.String("NameMine", apcl.NameMine))
 
 	if apcl.Token != "" {
 
@@ -185,22 +186,20 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger) (*RespNodeAdmin, err
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
 func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger) error {
-	// op := "GetHistoryOneNode"
-	resp := &NodeHistoryResponse{}
-	// var oldToken string
-	var url string
-	var err error
-	timeNow := time.Now().Unix() * 1000
-	var timeStart int64
-	var respBody []byte
+	const maxWorkers = 8 // Можно подобрать под ресурсы вашей системы
+	var wg sync.WaitGroup
+	errCh := make(chan error, len(nodes))
+	tasks := make(chan *NodesAdminDBBat)
 
-	// var fl int
-	log.Info("Отправка запроса на получение истории узла С")
-	//
-	// 	if apcl1.Token != "" {
-	// 		log.Info("работаем с ", slog.String("", apcl1.NameMine))
-	for _, node := range nodes {
-		if node.SourceNodeAddress != 0 {
+	timeNow := time.Now().Unix() * 1000
+
+	worker := func() {
+		defer wg.Done()
+		for node := range tasks {
+			var timeStart int64
+			if node.SourceNodeAddress == 0 || node.SourceNodeAddress > 999999 {
+				continue
+			}
 			if node.CalcDate.Int64 == 0 {
 				timeStart = node.FirstDate.Int64
 			} else {
@@ -208,26 +207,33 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 			}
 			for _, apcl1 := range apcl {
 				if apcl1.NameMine == node.MineName.String {
-
-					url, err = common.GenerateURL(apcl1.URL, "oneNodeHistory", apcl1.Https, fmt.Sprintf("%d", node.SourceNodeAddress), fmt.Sprintf("%d", timeStart), fmt.Sprintf("%d", timeNow), "1", "1")
+					url, err := common.GenerateURL(apcl1.URL, "oneNodeHistory", apcl1.Https,
+						fmt.Sprintf("%d", node.SourceNodeAddress),
+						fmt.Sprintf("%d", timeStart),
+						fmt.Sprintf("%d", timeNow),
+						"1", "1")
 					if err != nil {
-						slog.Error("Ошибка при генерации URL")
-						return err
+						log.Error("Ошибка при генерации URL GetHistoryOneNode", slog.String("error", err.Error()))
+						errCh <- err
+						continue
 					}
 					log.Info(url)
-					respBody, err = api.MakeGetRequest(apcl1, url)
+					respBody, err := api.MakeGetRequest(apcl1, url)
 					if err != nil {
-						break
+						errCh <- err
+						continue
 					}
+					resp := &NodeHistoryResponse{}
 					err = json.Unmarshal(respBody, &resp)
 					if err != nil {
-						slog.Error("Ошибка при декодировании JSON-ответа")
-						return err
+						log.Error("Ошибка при декодировании JSON-ответа GetHistoryOneNode", slog.String("error", err.Error()))
+						errCh <- err
+						continue
 					}
 
 					sheets := resp.Data.TotalRecords / 2000
 					if sheets == 0 {
-						break
+						continue
 					}
 					nodesTmp := NodesAdminDBBat{
 						SourceNodeAddress: node.SourceNodeAddress,
@@ -258,29 +264,33 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 					}
 
 					for i := sheets; i > 0; i-- {
-
-						url, err = common.GenerateURL(apcl1.URL, "oneNodeHistory", apcl1.Https, fmt.Sprintf("%d", node.SourceNodeAddress), fmt.Sprintf("%d", timeStart), fmt.Sprintf("%d", timeNow), fmt.Sprintf("%d", i), "2000")
+						url, err := common.GenerateURL(apcl1.URL, "oneNodeHistory", apcl1.Https,
+							fmt.Sprintf("%d", node.SourceNodeAddress),
+							fmt.Sprintf("%d", timeStart),
+							fmt.Sprintf("%d", timeNow),
+							fmt.Sprintf("%d", i), "2000")
 						if err != nil {
-							slog.Error("Ошибка при генерации URL для одного узла на 2000 строк")
-							return err
+							log.Error("Ошибка при генерации URL для одного узла на 2000 строк GetHistoryOneNode", slog.String("error", err.Error()))
+							errCh <- err
+							continue
 						}
 						log.Info(url)
-
-						respBody, err = api.MakeGetRequest(apcl1, url)
+						respBody, err := api.MakeGetRequest(apcl1, url)
 						if err != nil {
-							return err
+							errCh <- err
+							continue
 						}
-
+						resp := &NodeHistoryResponse{}
 						err = json.Unmarshal(respBody, &resp)
 						if err != nil {
-							slog.Error("Ошибка при декодировании JSON-ответа")
-							return err
+							log.Error("Ошибка при декодировании JSON-ответа GetHistoryOneNode", slog.String("error", err.Error()))
+							errCh <- err
+							continue
 						}
 
 						slices.Reverse(resp.Data.List)
 
 						for key, nodeDL := range resp.Data.List {
-							// fmt.Printf("key=%d", key)
 							if nodesTmp.BatVolFirst.Int64 == 0 {
 								nodesTmp.BatVolFirst.Int64 = int64(nodeDL.CommunicationNodeBatteryVoltage)
 							}
@@ -295,10 +305,6 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 							if nodesTmp.BatVolSecond.Int64 == 0 {
 								nodesTmp.BatVolSecond.Int64 = int64(nodeDL.CommunicationNodeBatteryVoltage)
 							}
-
-							// if nodesTmp.SourceNodeAddress == 0 {
-							// 	nodesTmp.SourceNodeAddress = node.SourceNodeAddress
-							// }
 							if nodesTmp.BatVolSecond.Int64-int64(nodeDL.CommunicationNodeBatteryVoltage) < -10 && (nodeDL.CommunicationNodeBatteryVoltage > 63) {
 								node.CalcDate.Int64 = timeNow
 								node.BatVolSecond.Int64 = nodesTmp.BatVolSecond.Int64
@@ -309,31 +315,44 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 								node.FirstDate.Int64 = nodeDL.EventDateTS
 								node.BatVolFirst.Int64 = nodesTmp.BatVolFirst.Int64
 								nodesTmp.NotWorkTime.Int64 = 0
-								// fl = 1
 							}
-
 							nodesTmp.BatVolSecond.Int64 = int64(nodeDL.CommunicationNodeBatteryVoltage)
 							if i == 1 && key+1 == len(resp.Data.List) {
 								node.CalcDate.Int64 = timeNow
 								node.BatVolSecond.Int64 = nodesTmp.BatVolSecond.Int64
 								node.SecondDate.Int64 = int64(nodeDL.EventDateTS)
 								node.NotWorkTime.Int64 = nodesTmp.NotWorkTime.Int64
-								// if fl == 1 {
-
-								// }
 								updateNodesBatsTmp(node, db, log)
-								// fl = 0
 							}
 						}
 					}
 				}
 			}
 		}
-		// }
-		// return nil
-		// } else {
-		// 	return fmt.Errorf("токен не получен получение даных не возможно")
-		// }
+	}
+
+	log.Info("Отправка запроса на получение истории узла С для расчета ЭП")
+
+	// Запуск воркеров
+	for i := 0; i < maxWorkers; i++ {
+		wg.Add(1)
+		go worker()
+	}
+
+	// Отправка задач
+	for _, node := range nodes {
+		tasks <- node
+	}
+	close(tasks)
+
+	wg.Wait()
+	close(errCh)
+
+	// Вернуть первую ошибку, если была
+	for err := range errCh {
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

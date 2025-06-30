@@ -1,43 +1,43 @@
 api_clients:
- - name: "vorkuta"
-   name_rus: "Воркутинская"
-   adress: "minepass.vork.corp.local"
-   https: false
-   user: "stratmaster"
-   password: "Str@t@S@f3ty"
-   many: true
-   cma_val:
-    CH4: 0.5
-    CO: 1
-    CO2: 1
-    O2: 1 
-   timezone : "Europe/Moscow"
- - name: "vorgashor"
-   name_rus: "Воргашорская"
-   adress: "minepass.vorg.corp.local"
-   https: false
-   user: "stratmaster"
-   password: "Str@t@S@f3ty"
-   many: false
-   cma_val:
-    CH4: 0.5
-    CO: 1
-    CO2: 1
-    O2: 1 
-   timezone : "Europe/Moscow"
- - name: "koms"
-   name_rus: "Комсомольская"
-   adress: "minepass.koms.corp.local"
-   https: false
-   user: "stratmaster"
-   password: "Str@t@S@f3ty"
-   many: false
-   cma_val:
-    CH4: 0.5
-    CO: 1
-    CO2: 1
-    O2: 1 
-   timezone : "Europe/Moscow"
+#  - name: "vorkuta"
+#    name_rus: "Воркутинская"
+#    adress: "minepass.vork.corp.local"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: true
+#    cma_val:
+#     CH4: 0.5
+#     CO: 1
+#     CO2: 1
+#     O2: 1 
+#    timezone : "Europe/Moscow"
+#  - name: "vorgashor"
+#    name_rus: "Воргашорская"
+#    adress: "minepass.vorg.corp.local"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: false
+#    cma_val:
+#     CH4: 0.5
+#     CO: 1
+#     CO2: 1
+#     O2: 1 
+#    timezone : "Europe/Moscow"
+#  - name: "koms"
+#    name_rus: "Комсомольская"
+#    adress: "minepass.koms.corp.local"
+#    https: false
+#    user: "stratmaster"
+#    password: "Str@t@S@f3ty"
+#    many: false
+#    cma_val:
+#     CH4: 0.5
+#     CO: 1
+#     CO2: 1
+#     O2: 1 
+#    timezone : "Europe/Moscow"
  - name: "rpm"
    name_rus: "РиддерПолиМеталл"
    adress: "minepass.rpm"

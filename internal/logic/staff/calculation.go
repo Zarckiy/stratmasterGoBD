@@ -8,6 +8,7 @@ import (
 	"stratmastergodb/internal/common"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logger"
+	"sync"
 	"time"
 )
 
@@ -51,6 +52,7 @@ func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 				log.Warn("Ошибка при получении данных по меткам: ",
 					slog.String("Ошибка", err.Error()),
 					slog.String("->", "выполняется повторная попытка"),
+					slog.String("объект", apcl.NameMine),
 				)
 				time.Sleep(2 * time.Second)
 			} else {
@@ -124,47 +126,69 @@ func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string,
 
 func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo string) (lampListItem map[int]map[int]*ListItem, err error) {
 	log := logger.GetLogger()
-	// resp := &StaffForDB{}
-	// resp.Name = apcl.NameMine
 	lampAdmin := &ResponseLampAdmin{}
-	lampMap := &ResponseStaffHistory{}
 	lampListItem = make(map[int]map[int]*ListItem)
-	// lampMapArr := []*ResponseStaffHistory{}
+
 	err = lampAdmin.getAllLampAdmin(apcl)
 	if err != nil {
 		log.Error("Ошибка получения данных по меткам из админки: ", slog.String("error", err.Error()))
 		return nil, err
 	}
-	for _, val := range lampAdmin.Body {
-		if len(val.HumanNetObjects) > 0 {
-			err = lampMap.getAllLampMapByID(apcl, fmt.Sprint(val.SourceNodeAddress), tsFrom, tsTo, "1", "2000")
-			if err != nil {
-				log.Error("Ошибка получения данных по меткам из мапа: ", slog.String("error", err.Error()))
-			}
 
-			if len(lampMap.Data.List) > 0 {
-				fmt.Println(val.SourceNodeAddress)
-				i := 0
-				for _, valLampMap := range lampMap.Data.List {
+	type lampTask struct {
+		val Body // Используйте правильный тип элемента lampAdmin.Body
+	}
 
-					for _, calcNodes := range valLampMap.CalcNodes {
-						if calcNodes == node {
-							fmt.Println("ID метки: ", val.SourceNodeAddress, " - ID узла: ", node, "Время:", valLampMap.Timestamp)
+	tasks := make(chan lampTask)
+	var wg sync.WaitGroup
+	numWorkers := 16
+	var mu sync.Mutex // Для защиты lampListItem
 
-							if lampListItem[val.SourceNodeAddress] == nil {
-								lampListItem[val.SourceNodeAddress] = make(map[int]*ListItem)
+	worker := func() {
+		defer wg.Done()
+		lampMap := &ResponseStaffHistory{}
+		for task := range tasks {
+			val := task.val
+			if len(val.HumanNetObjects) > 0 {
+				err := lampMap.getAllLampMapByID(apcl, fmt.Sprint(val.SourceNodeAddress), tsFrom, tsTo, "1", "2000")
+				if err != nil {
+					log.Error("Ошибка получения данных по меткам из мапа: ", slog.String("error", err.Error()))
+				}
+				if len(lampMap.Data.List) > 0 {
+					fmt.Println(val.SourceNodeAddress)
+					i := 0
+					for _, valLampMap := range lampMap.Data.List {
+						for _, calcNodes := range valLampMap.CalcNodes {
+							if calcNodes == node {
+								fmt.Println("ID метки: ", val.SourceNodeAddress, " - ID узла: ", node, "Время:", valLampMap.Timestamp)
+								mu.Lock()
+								if lampListItem[val.SourceNodeAddress] == nil {
+									lampListItem[val.SourceNodeAddress] = make(map[int]*ListItem)
+								}
+								lampListItem[val.SourceNodeAddress][i] = &valLampMap
+								mu.Unlock()
+								i++
 							}
-
-							lampListItem[val.SourceNodeAddress][i] = &valLampMap
-							i++
 						}
 					}
 				}
 			}
 		}
-
 	}
 
+	// Запуск воркеров
+	for i := 0; i < numWorkers; i++ {
+		wg.Add(1)
+		go worker()
+	}
+
+	// Отправка задач
+	for _, val := range lampAdmin.Body {
+		tasks <- lampTask{val: val}
+	}
+	close(tasks)
+
+	wg.Wait()
 	return lampListItem, nil
 }
 

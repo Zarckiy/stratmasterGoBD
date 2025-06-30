@@ -20,6 +20,11 @@ import (
 // makeFileReport создает файл отчета в формате Excel узлы и персонал
 func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespStaff, log *slog.Logger, staffDB []staff.RespStaffNotLocation, timezone string) {
 
+	if data == nil {
+		log.Error("makeFileReport: data = 0 для " + nameFile)
+		return
+	}
+
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
@@ -236,26 +241,34 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 	var nodeBats []nodes.BatForExel
 
 	PP := 1
-	for _, row := range data.NodeCBat {
-		nodeBat.Id = PP
-		nodeBat.SoursAdress = int32(row.SourceNodeAddress)
-		nodeBat.Voltage = row.BatteryVoltage
-		nodeBat.Horizont = row.Layer_name
-		nodeBat.Loc = row.Sector_name
+	if data != nil {
+		if data.NodeCBat != nil {
+			for _, row := range data.NodeCBat {
+				nodeBat.Id = PP
+				nodeBat.SoursAdress = int32(row.SourceNodeAddress)
+				nodeBat.Voltage = row.BatteryVoltage
+				nodeBat.Horizont = row.Layer_name
+				nodeBat.Loc = row.Sector_name
 
-		nodeBats = append(nodeBats, nodeBat)
-		PP++
+				nodeBats = append(nodeBats, nodeBat)
+				PP++
+			}
+		}
 	}
 
-	for _, row := range data.NodeCBat25 {
-		nodeBat.Id = PP
-		nodeBat.SoursAdress = int32(row.SourceNodeAddress)
-		nodeBat.Voltage = row.BatteryVoltage
-		nodeBat.Horizont = row.Layer_name
-		nodeBat.Loc = row.Sector_name
+	if data != nil {
+		if data.NodeCBat25 != nil {
+			for _, row := range data.NodeCBat25 {
+				nodeBat.Id = PP
+				nodeBat.SoursAdress = int32(row.SourceNodeAddress)
+				nodeBat.Voltage = row.BatteryVoltage
+				nodeBat.Horizont = row.Layer_name
+				nodeBat.Loc = row.Sector_name
 
-		nodeBats = append(nodeBats, nodeBat)
-		PP++
+				nodeBats = append(nodeBats, nodeBat)
+				PP++
+			}
+		}
 	}
 
 	ch := chForAll
@@ -292,29 +305,37 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 	ch = chForAll
 
 	PP = 1
-	for _, row := range data.NotWorkingA {
-		// nodeA.Id = PP
-		nodeA.SourceNodeAddress = int64(row.SourceNodeAddress)
-		nodeA.Horizont = row.Layer_name
-		nodeA.Loc = row.Sector_name
-		nodeA.LastHardbitInt = row.Heartbeat
-		nodeA.LastHardbitString = time.UnixMilli(row.Heartbeat).In(location).Format("02.01.2006 15:04:05")
-		nodeA.NodeName = row.Name
+	if data != nil {
+		if data.NotWorkingA != nil {
+			for _, row := range data.NotWorkingA {
+				// nodeA.Id = PP
+				nodeA.SourceNodeAddress = int64(row.SourceNodeAddress)
+				nodeA.Horizont = row.Layer_name
+				nodeA.Loc = row.Sector_name
+				nodeA.LastHardbitInt = row.Heartbeat
+				nodeA.LastHardbitString = time.UnixMilli(row.Heartbeat).In(location).Format("02.01.2006 15:04:05")
+				nodeA.NodeName = row.Name
 
-		nodeAs = append(nodeAs, nodeA)
-		// PP++
+				nodeAs = append(nodeAs, nodeA)
+				// PP++
+			}
+		}
 	}
-	for _, row := range data.NotWorkingC {
-		// nodeA.Id = PP
-		nodeA.SourceNodeAddress = int64(row.SourceNodeAddress)
-		nodeA.Horizont = row.Layer_name
-		nodeA.Loc = row.Sector_name
-		nodeA.LastHardbitInt = row.Heartbeat
-		nodeA.LastHardbitString = time.UnixMilli(row.Heartbeat).In(location).Format("02.01.2006 15:04:05")
-		nodeA.NodeName = row.Name
+	if data != nil {
+		if data.NotWorkingC != nil {
+			for _, row := range data.NotWorkingC {
+				// nodeA.Id = PP
+				nodeA.SourceNodeAddress = int64(row.SourceNodeAddress)
+				nodeA.Horizont = row.Layer_name
+				nodeA.Loc = row.Sector_name
+				nodeA.LastHardbitInt = row.Heartbeat
+				nodeA.LastHardbitString = time.UnixMilli(row.Heartbeat).In(location).Format("02.01.2006 15:04:05")
+				nodeA.NodeName = row.Name
 
-		nodeAs = append(nodeAs, nodeA)
-		// PP++
+				nodeAs = append(nodeAs, nodeA)
+				// PP++
+			}
+		}
 	}
 
 	sort.Slice(nodeAs, func(i, j int) bool {
@@ -537,7 +558,7 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 	}
 
 	// Сохраняем файл
-	if err := f.SaveAs(nameFile + ".xlsx"); err != nil {
+	if err := f.SaveAs(nameFile + "_node.xlsx"); err != nil {
 		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
 	}
 }
@@ -551,9 +572,21 @@ func GenerateReportsNodes(cfg *config.Config, data map[string]*nodes.Nodes, staf
 	}
 	mapStaffNotLoc := staff.DivisionLampByObject(staffNotLoc)
 
-	for _, val := range cfg.Api {
-		makeFileReport(data[val.Name], val.NameRus, staffAll[val.Name], log, mapStaffNotLoc[val.Name], val.TimeZone)
+	if data != nil {
+		for _, val := range cfg.Api {
+			if val.Many {
+				for _, valName := range val.ManyName {
+					makeFileReport(data[valName.Name], val.NameRus, staffAll[valName.Name], log, mapStaffNotLoc[valName.Name], val.TimeZone)
+
+				}
+			} else {
+				makeFileReport(data[val.Name], val.NameRus, staffAll[val.Name], log, mapStaffNotLoc[val.Name], val.TimeZone)
+			}
+		}
+	} else {
+		log.Error("Нет данных по объекту")
 	}
+
 	ArchiveFile(cfg, log, "node")
 
 }

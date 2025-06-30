@@ -136,7 +136,6 @@ func RespGasDataToExcelHandler(cfg *config.Config, log *slog.Logger, w http.Resp
 // - В случае успеха: JSON-объект с полученными данными дерева узлов.
 // - В случае ошибки: HTTP-ответ с соответствующим сообщением об ошибке и кодом состояния.
 func RespNodeTreeHandler(db *db.SQLDatabase, log *slog.Logger, cfg *config.Config, w http.ResponseWriter, r *http.Request) {
-
 	var nodeData []tree.NodeTreeDB
 	var err error
 
