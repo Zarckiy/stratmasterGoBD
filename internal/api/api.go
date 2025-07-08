@@ -216,7 +216,17 @@ func (c *APIClient) RefreshTokens() (*AuthResponse, error) {
 }
 
 // MakeGetRequest выполняет GET-запрос к указанному URL и возвращает ответ в виде байтового среза.
-func MakeGetRequest(apcl *APIClient, url string) ([]byte, error) {
+func MakeGetRequest(apcl *APIClient, url string, cfg *config.Config) ([]byte, error) {
+
+	//если токен получен больше времени чем указано в конфиге
+	for _, api := range cfg.Api {
+		if api.Name == apcl.NameMine {
+			if api.Connected == false {
+				return nil, fmt.Errorf("APIClient не подключен: %s", apcl.NameMine)
+			}
+		}
+	}
+
 	client := &http.Client{
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},

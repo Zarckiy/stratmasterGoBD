@@ -5,18 +5,19 @@ import (
 	"fmt"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
+	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
 	"time"
 )
 
-func GetTree(apcl *api.APIClient) (*NodeData, error) {
+func GetTree(apcl *api.APIClient, cfg *config.Config) (*NodeData, error) {
 	rg := &NodeData{}
 	if apcl.Token != "" {
 		url, err := common.GenerateURL(apcl.URL, "tree", apcl.Https)
 		if err != nil {
 			return nil, err
 		}
-		respBody, err := api.MakeGetRequest(apcl, url)
+		respBody, err := api.MakeGetRequest(apcl, url, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -59,10 +60,15 @@ func SavaTree(db *db.SQLDatabase, nodeData map[string]*NodeData) error {
 }
 
 // TODO сформировать запрос для возможность указания 1 даты и по сейчас и 2 дат с 1 по 2 а также нужно определять объект
+// если есть повторяющиеся данные то нужно убрать 1 из них
+// если выбор = 0 увеличить выборку по времени определить ближайшую дату к текущей
 func SelectNodeTree(db *db.SQLDatabase, obj string, tsFrom string, tsTo string) ([]NodeTreeDB, error) {
 	query := `SELECT external_id, id_parent, self_layer_id, parent_layer_id, rssi, hops, timestamp, object_name 
 	FROM info.tree_node 
 	WHERE "timestamp" > ` + tsFrom + ` and "timestamp" < ` + tsTo + ` and object_name = '` + obj + `'`
+
+	fmt.Println("Запрос к БД:", query)
+
 	rows, err := db.Query(query)
 	if err != nil {
 		return nil, err

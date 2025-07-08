@@ -47,7 +47,7 @@ func CalculationHandler(apcl []*api.APIClient, log *slog.Logger, cfg *config.Con
 		}
 	}
 
-	lampForNodeMAP, err := staff.CalculationLampForNode(apcl[I], nodeID, tsFrom, tsTo)
+	lampForNodeMAP, err := staff.CalculationLampForNode(apcl[I], nodeID, tsFrom, tsTo, cfg)
 	if err != nil {
 		log.Error("Ошибка при расчете фонаря для узла", slog.String("error", err.Error()))
 		http.Error(w, "Ошибка при расчете фонаря для узла: "+err.Error(), http.StatusInternalServerError)
@@ -156,6 +156,13 @@ func RespNodeTreeHandler(db *db.SQLDatabase, log *slog.Logger, cfg *config.Confi
 		http.Error(w, "Ошибка при получении данных из базы: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// Проверка наличия данных
+	// if len(nodeData) == 0 {
+	// 	log.Info("Нет данных для отображения", slog.String("nodeID", nodeIDStr), slog.String("tsFrom", tsFrom), slog.String("tsTo", tsTo))
+	// 	http.Error(w, "Нет данных для отображения", http.StatusNotFound)
+	// 	return
+	// }
+
 	response := tree.ResponseNodeTree{
 		Ok:   true,
 		Data: nodeData,

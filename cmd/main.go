@@ -102,7 +102,7 @@ func main() {
 			}
 			isRunning = true
 			mu.Unlock()
-			checkBattery(log, database)
+			checkBattery(log, database, cfg)
 			mu.Lock()
 			isRunning = false
 			mu.Unlock()
@@ -187,7 +187,7 @@ func main() {
 				isRunning = false
 				mu.Unlock()
 			}()
-			checkBattery(log, database)
+			checkBattery(log, database, cfg)
 		}()
 
 		response := map[string]interface{}{
@@ -257,7 +257,7 @@ func getAllNodes(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Conf
 		cfgMany := &config.ApiConfig{}
 
 		var i int = 0
-		apiResponse, err := nodes.GetDataNodes(apiClient)
+		apiResponse, err := nodes.GetDataNodes(apiClient, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента из getAllNodes ", err.Error()), "имя объекта ", apiClient.NameMine)
 		} else {
@@ -304,7 +304,7 @@ func getAllStaff(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Conf
 		go func(client *api.APIClient) {
 			defer wg.Done()
 			cfgMany := &config.ApiConfig{}
-			apiResponse, err := staff.GetDataStaff(client)
+			apiResponse, err := staff.GetDataStaff(client, cfg)
 			if err != nil {
 				log.Error("Error", slog.String("Ошибка при получении данных по персоналу для клиента ", err.Error()))
 				return
@@ -552,9 +552,9 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 }
 
 // getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
-func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger) {
+func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger, cfg *config.Config) {
 	for _, apiClient := range apiClient {
-		resp, err := nodes.GetNodesAdminMP(apiClient, log)
+		resp, err := nodes.GetNodesAdminMP(apiClient, log, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
 		} else {
@@ -706,7 +706,7 @@ func getAllGas(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config
 		go func(client *api.APIClient) {
 			defer wg.Done()
 			cfgMany := &config.ApiConfig{}
-			apiResponse, err := gas.GetGasData(client)
+			apiResponse, err := gas.GetGasData(client, cfg)
 			if err != nil {
 				log.Error("Error", slog.String("Ошибка при получении данных по газу для клиента ", err.Error()))
 				return
@@ -757,7 +757,7 @@ func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 	log.Info("Начало работы с деревом узлов")
 	for _, apiapiClients := range apiClients {
 		cfgMany := &config.ApiConfig{}
-		apiResponse, err := tree.GetTree(apiapiClients)
+		apiResponse, err := tree.GetTree(apiapiClients, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
 			return
@@ -804,7 +804,7 @@ func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 }
 
 // функция для проверки раъзряда ЭП на узлах с использованием mutex
-func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
+func checkBattery(log *slog.Logger, database *db.SQLDatabase, cfg *config.Config) {
 	var err error
 
 	// mu.Lock()
@@ -815,7 +815,7 @@ func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
 	// }
 	// isRunning = true
 	// mu.Unlock()
-	getAllNodesAdmin(apiClients, log)
+	getAllNodesAdmin(apiClients, log, cfg)
 	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
 	nodesAdminMy = nil
 	GetNodesBDBatTmp(database, log)
@@ -823,7 +823,7 @@ func checkBattery(log *slog.Logger, database *db.SQLDatabase) {
 	maxRetries := 2
 	for retries := 0; retries < maxRetries; retries++ {
 		log.Info("Попытка получения истории узла, попытка номер: ", slog.Int("Попытка", retries+1))
-		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log)
+		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
 			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
@@ -848,7 +848,7 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	// fmt.Println("lampForNode: ", lampForNode)
 	// временнр ---
 	GetNodesBDBatTmp(database, log)
-	getAllNodesAdmin(apiClients, log)
+	getAllNodesAdmin(apiClients, log, cfg)
 	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
 	nodesAdminMy = nil
 	GetNodesBDBatTmp(database, log)

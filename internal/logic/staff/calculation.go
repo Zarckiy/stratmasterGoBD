@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
+	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logger"
 	"sync"
@@ -32,7 +33,7 @@ func (s *RespStaffNotLocation) NotLocation(apistaf Staff, key string) {
 
 // GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе для
 // подсчета меток не на связи из системы MinePass
-func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
+func GetDataStaff(apcl *api.APIClient, cfg *config.Config) (*RespStaff, error) {
 	resp := &RespStaff{}
 	var respBody []byte
 	var log = logger.GetLogger()
@@ -47,7 +48,7 @@ func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 
 		retriers := 5
 		for i := 0; i < retriers; i++ {
-			respBody, err = api.MakeGetRequest(apcl, url)
+			respBody, err = api.MakeGetRequest(apcl, url, cfg)
 			if err != nil {
 				log.Warn("Ошибка при получении данных по меткам: ",
 					slog.String("Ошибка", err.Error()),
@@ -76,7 +77,7 @@ func GetDataStaff(apcl *api.APIClient) (*RespStaff, error) {
 
 // }
 // getAllLampAdmin выбрать все метки из матадмина
-func (s *ResponseLampAdmin) getAllLampAdmin(apcl *api.APIClient) error {
+func (s *ResponseLampAdmin) getAllLampAdmin(apcl *api.APIClient, cfg *config.Config) error {
 	// Получаем данные по всем меткам из матадмина
 	// Формируем URL для запроса
 	url, err := common.GenerateURL(apcl.URL, "lampFromAdmin", apcl.Https)
@@ -86,7 +87,7 @@ func (s *ResponseLampAdmin) getAllLampAdmin(apcl *api.APIClient) error {
 	fmt.Println(url)
 
 	// Отправляем GET-запрос на URL
-	respBody, err := api.MakeGetRequest(apcl, url)
+	respBody, err := api.MakeGetRequest(apcl, url, cfg)
 	if err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func (s *ResponseLampAdmin) getAllLampAdmin(apcl *api.APIClient) error {
 }
 
 // getAllLampMapByID за определенное время для расчта нахждения под узлом
-func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string, tsFrom string, tsTo string, page string, size string) error {
+func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string, tsFrom string, tsTo string, page string, size string, cfg *config.Config) error {
 	// Получаем данные по всем меткам из матадмина
 	// Формируем URL запроса для формирования списка меток под узлом
 
@@ -111,7 +112,7 @@ func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string,
 	fmt.Println(url)
 
 	// Отправляем GET-запрос на URL
-	respBody, err := api.MakeGetRequest(apcl, url)
+	respBody, err := api.MakeGetRequest(apcl, url, cfg)
 	if err != nil {
 		return err
 	}
@@ -124,12 +125,12 @@ func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string,
 	return nil
 }
 
-func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo string) (lampListItem map[int]map[int]*ListItem, err error) {
+func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo string, cfg *config.Config) (lampListItem map[int]map[int]*ListItem, err error) {
 	log := logger.GetLogger()
 	lampAdmin := &ResponseLampAdmin{}
 	lampListItem = make(map[int]map[int]*ListItem)
 
-	err = lampAdmin.getAllLampAdmin(apcl)
+	err = lampAdmin.getAllLampAdmin(apcl, cfg)
 	if err != nil {
 		log.Error("Ошибка получения данных по меткам из админки: ", slog.String("error", err.Error()))
 		return nil, err
@@ -150,7 +151,7 @@ func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo s
 		for task := range tasks {
 			val := task.val
 			if len(val.HumanNetObjects) > 0 {
-				err := lampMap.getAllLampMapByID(apcl, fmt.Sprint(val.SourceNodeAddress), tsFrom, tsTo, "1", "2000")
+				err := lampMap.getAllLampMapByID(apcl, fmt.Sprint(val.SourceNodeAddress), tsFrom, tsTo, "1", "2000", cfg)
 				if err != nil {
 					log.Error("Ошибка получения данных по меткам из мапа: ", slog.String("error", err.Error()))
 				}

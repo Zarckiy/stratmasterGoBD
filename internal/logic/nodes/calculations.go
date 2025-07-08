@@ -8,6 +8,7 @@ import (
 	"slices"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
+	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/logger"
 	"sync"
@@ -124,7 +125,7 @@ func (n *Nodes) NotWorkingNodesCFromA() {
 	}
 }
 
-func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
+func GetDataNodes(apcl *api.APIClient, cfg *config.Config) (*ResponseNode, error) {
 	resp := &ResponseNode{}
 	var log = logger.GetLogger()
 
@@ -136,7 +137,7 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 		if err != nil {
 			return nil, err
 		}
-		respBody, err := api.MakeGetRequest(apcl, url)
+		respBody, err := api.MakeGetRequest(apcl, url, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -158,7 +159,7 @@ func GetDataNodes(apcl *api.APIClient) (*ResponseNode, error) {
 // также используется для внесения изменений в таблицу с первым появлением в качестве комментария с произошедшими изменениями
 // принимает на вход структуру api.APIClient для использования в запросе
 // возвращает структуру NodesAdmin и ошибку
-func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger) (*RespNodeAdmin, error) {
+func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger, cfg *config.Config) (*RespNodeAdmin, error) {
 	resp := &RespNodeAdmin{}
 	// var log = logger.GetLogger()
 	log.Info("начало получения данных по узлам из админки")
@@ -169,7 +170,7 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger) (*RespNodeAdmin, err
 			return nil, err
 		}
 
-		respBody, err := api.MakeGetRequest(apcl, url)
+		respBody, err := api.MakeGetRequest(apcl, url, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -185,7 +186,7 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger) (*RespNodeAdmin, err
 }
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
-func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger) error {
+func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
 	const maxWorkers = 8 // Можно подобрать под ресурсы вашей системы
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(nodes))
@@ -218,7 +219,7 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 						continue
 					}
 					log.Info(url)
-					respBody, err := api.MakeGetRequest(apcl1, url)
+					respBody, err := api.MakeGetRequest(apcl1, url, cfg)
 					if err != nil {
 						errCh <- err
 						continue
@@ -275,7 +276,7 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 							continue
 						}
 						log.Info(url)
-						respBody, err := api.MakeGetRequest(apcl1, url)
+						respBody, err := api.MakeGetRequest(apcl1, url, cfg)
 						if err != nil {
 							errCh <- err
 							continue
