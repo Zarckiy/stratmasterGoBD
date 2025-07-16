@@ -73,6 +73,58 @@ func GetDataStaff(apcl *api.APIClient, cfg *config.Config) (*RespStaff, error) {
 	}
 }
 
+func (s *ResponseBodyHumanAdminMP) getHumanAdminMP(apcl *api.APIClient, cfg *config.Config) error {
+	url, err := common.GenerateURL(apcl.URL, "human", apcl.Https)
+	if err != nil {
+		return err
+	}
+	// Отправляем GET-запрос на URL
+	respBody, err := api.MakeGetRequest(apcl, url, cfg)
+	if err != nil {
+		return err
+	}
+
+	var raw ResponseBodyHumanAdminMPRaw
+	err = json.Unmarshal(respBody, &raw)
+	if err != nil {
+		return err
+	}
+
+	body, count, err := ParseResponseBodyHumanAdminMP(&raw)
+	if err != nil {
+		return err
+	}
+
+	s.StatusCode = raw.StatusCode
+	s.Message = raw.Message
+	s.Body = body
+	s.Count = count
+	s.InternalCode = raw.InternalCode
+
+	return nil
+}
+func ParseResponseBodyHumanAdminMP(raw *ResponseBodyHumanAdminMPRaw) (body []HumanBody, count int, err error) {
+	// Первый элемент — массив HumanBody
+	if len(raw.Body) < 2 {
+		return nil, 0, fmt.Errorf("ожидается минимум два элемента в body")
+	}
+	// Преобразуем первый элемент к []HumanBody через json.Marshal/json.Unmarshal
+	bodyBytes, err := json.Marshal(raw.Body[0])
+	if err != nil {
+		return nil, 0, fmt.Errorf("ошибка маршалинга body[0]: %w", err)
+	}
+	if err := json.Unmarshal(bodyBytes, &body); err != nil {
+		return nil, 0, fmt.Errorf("ошибка анмаршалинга body[0]: %w", err)
+	}
+
+	// Второй элемент — число
+	countFloat, ok := raw.Body[1].(float64)
+	if !ok {
+		return nil, 0, fmt.Errorf("body[1] не является числом")
+	}
+	return body, int(countFloat), nil
+}
+
 // func (s *RespStaff) GetLocOfNode(externalID int64) (*RespStaff, error){
 
 // }
@@ -129,10 +181,16 @@ func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo s
 	log := logger.GetLogger()
 	lampAdmin := &ResponseLampAdmin{}
 	lampListItem = make(map[int]map[int]*ListItem)
+	humanList := &ResponseBodyHumanAdminMP{}
 
 	err = lampAdmin.getAllLampAdmin(apcl, cfg)
 	if err != nil {
 		log.Error("Ошибка получения данных по меткам из админки: ", slog.String("error", err.Error()))
+		return nil, err
+	}
+
+	err = humanList.getHumanAdminMP(apcl, cfg)
+	if err != nil {
 		return nil, err
 	}
 
@@ -165,8 +223,16 @@ func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo s
 								mu.Lock()
 								if lampListItem[val.SourceNodeAddress] == nil {
 									lampListItem[val.SourceNodeAddress] = make(map[int]*ListItem)
+
 								}
 								lampListItem[val.SourceNodeAddress][i] = &valLampMap
+								for _, human := range humanList.Body {
+									if human.HumanNetObjects[0].NetObject.SourceNodeAddress == val.SourceNodeAddress {
+										lampListItem[val.SourceNodeAddress][i].Human.PositionName = &human.HumanStates[0].Position.Name
+										lampListItem[val.SourceNodeAddress][i].Human.Sector = human.HumanStates[0].Service.Name
+									}
+								}
+
 								mu.Unlock()
 								i++
 							}

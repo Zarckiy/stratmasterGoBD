@@ -60,6 +60,8 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 		}
 	case "tree":
 		return firstUrl + "map." + url + "/api/v1/node-object/tree/routing", nil
+	case "human":
+		return firstUrl + "adminapi." + url + "/v1/api/human?page=1&size=2000&sort=undefined&sortValue=undefined&search=", nil
 	default:
 
 		return "", fmt.Errorf("не возможно корректно сформировать URL для флага: %s", flag)

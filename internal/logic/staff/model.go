@@ -275,11 +275,15 @@ type StaffNotLocForExel struct {
 }
 
 type StaffOfNodeForExel struct {
-	Id         int
-	LampID     int64
-	Name       string
-	Tabel      string
-	DateString string
-	DateInt    int64
-	NodeName   string
+	Id           int
+	LampID       int64  // ID метки
+	LayerName    string // Имя слоя
+	Name         string // ФИО сотрудника
+	Tabel        string // Табельный номер
+	DateString   string // Дата в виде строки
+	DateInt      int64  // Дата в виде int64
+	NodeName     string // Имя узла
+	Specific     string // Специфика ?
+	PositionName string // Имя должности
+	Service      string // подразделение / служба
 }

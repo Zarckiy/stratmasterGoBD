@@ -194,9 +194,28 @@ func (c *APIClient) RefreshTokens() (*AuthResponse, error) {
 	log.Info(string(body))
 	// Отправляем POST-запрос на URL
 	//log.Info("Отправка запроса на получение токена")
-	resp, err := ResponseToken(urlToken, body)
-	if err != nil {
-		return nil, err
+	// при наличии ошибок необходимо повторить запрос на получение токена n раз с промежутком в 3 секунды
+	var resp *http.Response
+	var err error
+	for attempt := 1; attempt <= 5; attempt++ {
+		resp, err = ResponseToken(urlToken, body)
+
+		if err == nil {
+			break
+		}
+		if attempt < 5 {
+			logger.GetLogger().Warn(
+				"Ошибка при выполнении POST запроса на обновление токена",
+				slog.String("url", urlToken),
+				slog.Int("attempt", attempt),
+				slog.String("error", err.Error()),
+			)
+			time.Sleep(3 * time.Second)
+		}
+	}
+
+	if resp == nil {
+		return nil, fmt.Errorf("не удалось получить ответ от сервера при обновлении токена")
 	}
 	defer resp.Body.Close()
 
@@ -221,7 +240,7 @@ func MakeGetRequest(apcl *APIClient, url string, cfg *config.Config) ([]byte, er
 	//если токен получен больше времени чем указано в конфиге
 	for _, api := range cfg.Api {
 		if api.Name == apcl.NameMine {
-			if api.Connected == false {
+			if !api.Connected {
 				return nil, fmt.Errorf("APIClient не подключен: %s", apcl.NameMine)
 			}
 		}

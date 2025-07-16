@@ -187,7 +187,7 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger, cfg *config.Config) 
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
 func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
-	const maxWorkers = 8 // Можно подобрать под ресурсы вашей системы
+	const maxWorkers = 10 // Больше 8 воргашор не ест
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(nodes))
 	tasks := make(chan *NodesAdminDBBat)
@@ -198,14 +198,20 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 		defer wg.Done()
 		for node := range tasks {
 			var timeStart int64
-			if node.SourceNodeAddress == 0 || node.SourceNodeAddress > 999999 {
-				continue
+			// // Проверка на валидность SourceNodeAddress
+			// if node.SourceNodeAddress == 0 || node.SourceNodeAddress > 999999 || node.SourceNodeAddress < 1000 {
+			// 	continue
+			// }
+			if timeNow-node.CalcDate.Int64 < 86400001 {
+				continue // Если узел был обновлен менее суток назад, пропускаем его
 			}
+			// Проверка на валидность FirstDate
 			if node.CalcDate.Int64 == 0 {
 				timeStart = node.FirstDate.Int64
 			} else {
 				timeStart = node.CalcDate.Int64
 			}
+			//
 			for _, apcl1 := range apcl {
 				if apcl1.NameMine == node.MineName.String {
 					url, err := common.GenerateURL(apcl1.URL, "oneNodeHistory", apcl1.Https,
@@ -218,12 +224,14 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 						errCh <- err
 						continue
 					}
-					log.Info(url)
+
 					respBody, err := api.MakeGetRequest(apcl1, url, cfg)
 					if err != nil {
+						log.Error("Ошибка при выполнении запроса GetHistoryOneNode", slog.String("error", err.Error()))
 						errCh <- err
 						continue
 					}
+					log.Info(url)
 					resp := &NodeHistoryResponse{}
 					err = json.Unmarshal(respBody, &resp)
 					if err != nil {
@@ -327,6 +335,7 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 							}
 						}
 					}
+
 				}
 			}
 		}
@@ -340,8 +349,9 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 		go worker()
 	}
 
+	filteredNodes := filterConnectedValidNodes(nodes, cfg)
 	// Отправка задач
-	for _, node := range nodes {
+	for _, node := range filteredNodes {
 		tasks <- node
 	}
 	close(tasks)
@@ -356,6 +366,23 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 		}
 	}
 	return nil
+}
+
+// Фильтрация узлов по валидности и подключению
+func filterConnectedValidNodes(nodes []*NodesAdminDBBat, cfg *config.Config) []*NodesAdminDBBat {
+	var filtered []*NodesAdminDBBat
+	for _, node := range nodes {
+		if node.SourceNodeAddress == 0 || node.SourceNodeAddress > 999999 || node.SourceNodeAddress < 1000 {
+			continue
+		}
+		for _, apiCfg := range cfg.Api {
+			if apiCfg.Name == node.MineName.String && apiCfg.Connected {
+				filtered = append(filtered, node)
+				break
+			}
+		}
+	}
+	return filtered
 }
 
 // saveNodesBats предназначена для сохранения узла в БД info.nodes_bats
@@ -424,12 +451,12 @@ func updateNodesBatsTmp(node *NodesAdminDBBat, db *db.SQLDatabase, log *slog.Log
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при обновлении узла в БД info.nodes_bats_tmp", err.Error()))
 	} else {
-		log.Info("Узел обновлен в БД")
+		log.Info("Узел обновлен в БД info.nodes_bats_tmp")
 		rowsAffected, err := req.RowsAffected()
 		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении количества затронутых строк", err.Error()))
+			log.Error("Error", slog.String("Ошибка при получении количества затронутых строк в info.nodes_bats_tmp", err.Error()))
 		} else {
-			log.Info(fmt.Sprintf("Количество затронутых строк: %d", rowsAffected))
+			log.Info(fmt.Sprintf("Количество затронутых строк при обновлении данных в info.nodes_bats_tmp : %d", rowsAffected))
 		}
 	}
 }

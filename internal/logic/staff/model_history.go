@@ -54,13 +54,100 @@ type Node struct {
 }
 
 type Human struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	TabelNumber string `json:"tabel_number"`
+	ID           int     `json:"id"`
+	Name         string  `json:"name"`
+	TabelNumber  string  `json:"tabel_number"`
+	PositionName *string `json:"position_name"`
+	Sector       string  `json:"sector"`
 }
 
 type LocalLocation struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
 	Z int     `json:"z"`
+}
+
+// структура для получения списка сотрудников
+// используется для присвоения должности струднику при формировании отчета о положении работников под определенным узлом
+// Структура для всего ответа
+type ResponseBodyHumanAdminMP struct {
+	StatusCode   int         `json:"statusCode"`
+	Message      string      `json:"message"`
+	Body         []HumanBody `json:"body"`  // массив массивов HumanBody
+	Count        int         `json:"count"` // количество HumanBody
+	InternalCode string      `json:"internalCode"`
+}
+type NetObject struct {
+	ID                      int    `json:"id"`
+	CreatedDate             string `json:"createdDate"`
+	ModificatedDate         string `json:"modificatedDate"`
+	IP                      string `json:"ip"`
+	Name                    string `json:"name"`
+	Port                    int    `json:"port"`
+	SourceNodeAddress       int    `json:"sourceNodeAddress"`
+	Status                  string `json:"status"`
+	Sector                  string `json:"sector"`
+	StrataSourceNodeAddress int    `json:"strataSourceNodeAddress"`
+}
+
+type HumanNetObject struct {
+	ID              int       `json:"id"`
+	CreatedDate     string    `json:"createdDate"`
+	ModificatedDate string    `json:"modificatedDate"`
+	DateFrom        string    `json:"dateFrom"`
+	DateTo          *string   `json:"dateTo"`
+	NetObject       NetObject `json:"netObject"`
+}
+
+type Service struct {
+	ID          int     `json:"id"`
+	DateFrom    string  `json:"dateFrom"`
+	DateTo      *string `json:"dateTo"`
+	Description *string `json:"description"`
+	Ident       *string `json:"ident"`
+	Name        string  `json:"name"`
+	ParentID    *int    `json:"parentId"`
+}
+
+type Position struct {
+	ID          int     `json:"id"`
+	DateFrom    string  `json:"dateFrom"`
+	DateTo      *string `json:"dateTo"`
+	Description *string `json:"description"`
+	Ident       *string `json:"ident"`
+	Name        string  `json:"name"`
+}
+
+type HumanState struct {
+	ID              int      `json:"id"`
+	CreatedDate     string   `json:"createdDate"`
+	ModificatedDate string   `json:"modificatedDate"`
+	DateFrom        string   `json:"dateFrom"`
+	DateTo          *string  `json:"dateTo"`
+	Service         Service  `json:"service"`
+	Position        Position `json:"position"`
+}
+
+type HumanBody struct {
+	ID              int              `json:"id"`
+	CreatedDate     string           `json:"createdDate"`
+	ModificatedDate string           `json:"modificatedDate"`
+	Alias           *string          `json:"alias"`
+	Birthdate       *string          `json:"birthdate"`
+	FirstName       string           `json:"firstName"`
+	LastName        string           `json:"lastName"`
+	MiddleName      string           `json:"middleName"`
+	Shift           *string          `json:"shift"`
+	TableNumber     string           `json:"tableNumber"`
+	HumanNetObjects []HumanNetObject `json:"humanNetObjects"`
+	HumanStates     []HumanState     `json:"humanStates"`
+}
+
+// структура для разбора ответа от сервера
+// возможно в дальнейшем справят
+type ResponseBodyHumanAdminMPRaw struct {
+	StatusCode   int           `json:"statusCode"`
+	Message      string        `json:"message"`
+	Body         []interface{} `json:"body"` // массив: сначала [][]HumanBody, потом число
+	InternalCode string        `json:"internalCode"`
 }

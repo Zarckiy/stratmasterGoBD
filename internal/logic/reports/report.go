@@ -998,6 +998,7 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 
 	var lampOfNodeForExel staff.StaffOfNodeForExel
 	var lampOfNodeForExels []staff.StaffOfNodeForExel
+	var layerName string
 
 	PP := 1
 	// NodeID := 0
@@ -1008,8 +1009,15 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 			lampOfNodeForExel.Tabel = row2.Human.TabelNumber
 			lampOfNodeForExel.LampID = int64(NodeIdRange)
 			lampOfNodeForExel.Name = row2.Human.Name
+			lampOfNodeForExel.PositionName = *row2.Human.PositionName
+			lampOfNodeForExel.LayerName = row2.Layer.Name
+			lampOfNodeForExel.Service = row2.Human.Sector
 
 			lampOfNodeForExels = append(lampOfNodeForExels, lampOfNodeForExel)
+
+			if layerName == "" {
+				layerName = row2.Layer.Name
+			}
 		}
 		// NodeID = NodeIdRange
 	}
@@ -1090,8 +1098,8 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 	//создать заголовки
 
 	for idx, row := range [][]interface{}{
-		{"Результат для узла:", nodeId},
-		{"№", "Id", "Табельный номер", "Имя", "Сильнейший узел", "Время локации"},
+		{"Результат для узла:", nodeId, "Слой:", layerName},
+		{"№", "Id", "Табельный номер", "Имя", "Сильнейший узел", "Время локации", "Участок", "Должность"},
 	} {
 		cell, err := excelize.CoordinatesToCellName(1, idx+1)
 		if err != nil {
@@ -1122,6 +1130,8 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 			row.Name,
 			row.NodeName,
 			row.DateString,
+			row.Service,
+			row.PositionName,
 		}
 
 		cell, err := excelize.CoordinatesToCellName(1, idx+3)

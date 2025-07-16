@@ -612,8 +612,8 @@ func GetNodesBDBatTmp(db *db.SQLDatabase, log *slog.Logger) {
 
 // addNodesToBD предназначена для добавления узлов во временную таблицу для расчета разрядки ЭП
 func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.RespNodeAdmin, db *db.SQLDatabase, log *slog.Logger) {
-	log.Info("начало расчета узлов")
-	defer log.Info("конец расчета узлов")
+	log.Info("Старт добавления узлов в БД  info.nodes_bats_tmp")
+	defer log.Info("Завершение добавления узлов в БД  info.nodes_bats_tmp")
 	layout := time.RFC3339
 	//var nodes NodesAdminDBBat
 	//сравниваем список узлов из админки МП и таблицы с узлами БД
@@ -623,6 +623,9 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 			if len(nodeData.NetworkObjectState) > 0 {
 				if nodeData.NetworkObjectState[0].ObjectType == "POINT_C" {
 					//log.Info(fmt.Sprintf("SourceNodeAddress: %d", nodeData.SourceNodeAddress))
+					if nodeData.SourceNodeAddress > 999999 || nodeData.SourceNodeAddress < 5000 {
+						continue
+					}
 					if nodesDB != nil {
 						nodeExist := false
 						for _, nodeDB := range nodesDB {
@@ -641,11 +644,11 @@ func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.R
 							}
 
 							insertNodeAdminSQL := `INSERT INTO info.nodes_bats_tmp (
-					source_node_address,
-					first_date,
-					mine_name)
-						 VALUES ($1,$2,$3)
-					`
+													source_node_address,
+													first_date,
+													mine_name) 
+													VALUES ($1,$2,$3)
+													`
 
 							sql, err := db.Query(insertNodeAdminSQL,
 								nodeData.SourceNodeAddress,
@@ -708,7 +711,7 @@ func getAllGas(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config
 			cfgMany := &config.ApiConfig{}
 			apiResponse, err := gas.GetGasData(client, cfg)
 			if err != nil {
-				log.Error("Error", slog.String("Ошибка при получении данных по газу для клиента ", err.Error()))
+				log.Error("Error", slog.String("Ошибка при получении данных по газу для клиента "+client.NameMine, err.Error()))
 				return
 			}
 			for _, val := range cfg.Api {
@@ -760,7 +763,7 @@ func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 		apiResponse, err := tree.GetTree(apiapiClients, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
-			return
+			continue
 		} else {
 			for _, val := range cfg.Api {
 				if val.Name == apiapiClients.NameMine {
@@ -820,21 +823,23 @@ func checkBattery(log *slog.Logger, database *db.SQLDatabase, cfg *config.Config
 	nodesAdminMy = nil
 	GetNodesBDBatTmp(database, log)
 
-	maxRetries := 2
+	maxRetries := 9
 	for retries := 0; retries < maxRetries; retries++ {
-		log.Info("Попытка получения истории узла, попытка номер: ", slog.Int("Попытка", retries+1))
+		log.Info("Попытка получения истории узлов (checkBattery): ", slog.Int("Попытка ", retries+1))
 		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
-			time.Sleep(2 * time.Second) // Задержка перед повторной попыткой
+			time.Sleep(5 * time.Second) // Задержка перед повторной попыткой
 			continue
 		}
-		retries = 0
+		// retries = 0
 		break // Выход из цикла, если ошибок нет
 	}
 
 	if err != nil {
 		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
+	} else {
+		log.Info("История узлов успешно обработана (checkBattery)")
 	}
 }
 
