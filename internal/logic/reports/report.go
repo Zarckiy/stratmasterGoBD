@@ -20,6 +20,9 @@ import (
 // makeFileReport создает файл отчета в формате Excel узлы и персонал
 func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespStaff, log *slog.Logger, staffDB []staff.RespStaffNotLocation, timezone string) {
 
+	var sheetName string = "Данные"
+	numCols := 80 // 8 столбцов
+
 	if data == nil {
 		log.Error("makeFileReport: data = 0 для " + nameFile)
 		return
@@ -44,42 +47,7 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 
 	//формирование стилей
 
-	styleForText, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:  false,
-			Color: "000000",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-	})
-	if err != nil {
-		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
-	}
-
-	styleForH, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:  true,
-			Color: "000000",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-	})
+	styleForText, styleForH, err := createReportStyles(f)
 	if err != nil {
 		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
 	}
@@ -104,129 +72,129 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
 	}
 	//лист для отображения данных
-	f.NewSheet("Данные")
+	f.NewSheet(sheetName)
 
 	//разлиновываем
 	f.SetColWidth("Sheet1", "A", "DI", 4.0)
 	f.SetCellStyle("Sheet1", "A1", "BO37", styleForSvodText)
 	//Замена ЭП
-	f.SetColWidth("Данные", "A", "A", 3.29)  // ПП
-	f.SetColWidth("Данные", "B", "B", 7.50)  // ИД
-	f.SetColWidth("Данные", "C", "C", 9.29)  // Вольтаж
-	f.SetColWidth("Данные", "D", "D", 14.0)  // Горизонт
-	f.SetColWidth("Данные", "E", "E", 24.71) // Участок
+	f.SetColWidth(sheetName, "A", "A", 3.29)  // ПП
+	f.SetColWidth(sheetName, "B", "B", 7.50)  // ИД
+	f.SetColWidth(sheetName, "C", "C", 9.29)  // Вольтаж
+	f.SetColWidth(sheetName, "D", "D", 14.0)  // Горизонт
+	f.SetColWidth(sheetName, "E", "E", 24.71) // Участок
 
-	f.SetCellStyle("Данные", "A"+rowH2, "E1000", styleForText)   // Применяем стиль к диапазону ячеек
-	f.SetCellStyle("Данные", "A"+rowStart, "E"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "A"+rowH2, "E1000", styleForText)   // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "A"+rowStart, "E"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
 
-	f.SetColWidth("Данные", "F", "F", 1.5) // Отступ
+	f.SetColWidth(sheetName, "F", "F", 1.5) // Отступ
 
 	// Узлы не на связи
-	f.SetColWidth("Данные", "G", "G", 3.29)  // ПП
-	f.SetColWidth("Данные", "H", "H", 7.50)  // ИД
-	f.SetColWidth("Данные", "I", "I", 16.50) // Имя узла
-	f.SetColWidth("Данные", "J", "J", 19.50) // Паследний хартбит
-	f.SetColWidth("Данные", "K", "K", 13.50) // Горизонт
-	f.SetColWidth("Данные", "L", "L", 27.50) // Участок
+	f.SetColWidth(sheetName, "G", "G", 3.29)  // ПП
+	f.SetColWidth(sheetName, "H", "H", 7.50)  // ИД
+	f.SetColWidth(sheetName, "I", "I", 16.50) // Имя узла
+	f.SetColWidth(sheetName, "J", "J", 19.50) // Паследний хартбит
+	f.SetColWidth(sheetName, "K", "K", 13.50) // Горизонт
+	f.SetColWidth(sheetName, "L", "L", 27.50) // Участок
 
-	f.SetCellStyle("Данные", "G"+rowH2, "L1000", styleForText)   // Применяем стиль к диапазону ячеек
-	f.SetCellStyle("Данные", "G"+rowStart, "L"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "G"+rowH2, "L1000", styleForText)   // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "G"+rowStart, "L"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
 
-	f.SetColWidth("Данные", "M", "M", 1.5) // Отступ
+	f.SetColWidth(sheetName, "M", "M", 1.5) // Отступ
 	// Метки без локаций
-	f.SetColWidth("Данные", "N", "N", 3.29)  // ПП
-	f.SetColWidth("Данные", "O", "O", 16.50) // Имя
-	f.SetColWidth("Данные", "P", "P", 6.50)  // ИД
-	f.SetColWidth("Данные", "Q", "Q", 19.50) //последний хартбит
-	f.SetColWidth("Данные", "R", "R", 13.50) // Горизонт
-	f.SetColWidth("Данные", "S", "S", 27.50) // Участок
+	f.SetColWidth(sheetName, "N", "N", 3.29)  // ПП
+	f.SetColWidth(sheetName, "O", "O", 16.50) // Имя
+	f.SetColWidth(sheetName, "P", "P", 6.50)  // ИД
+	f.SetColWidth(sheetName, "Q", "Q", 19.50) //последний хартбит
+	f.SetColWidth(sheetName, "R", "R", 13.50) // Горизонт
+	f.SetColWidth(sheetName, "S", "S", 27.50) // Участок
 
-	f.SetCellStyle("Данные", "N"+rowH2, "S1000", styleForText)   // Применяем стиль к диапазону ячеек
-	f.SetCellStyle("Данные", "N"+rowStart, "S"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "N"+rowH2, "S1000", styleForText)   // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "N"+rowStart, "S"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
 
-	f.SetColWidth("Данные", "T", "T", 2) // Отступ
+	f.SetColWidth(sheetName, "T", "T", 2) // Отступ
 	// Узлы к проверке / релокации
-	f.SetColWidth("Данные", "U", "U", 5)  // ПП
-	f.SetColWidth("Данные", "V", "V", 10) // ИД
-	f.SetColWidth("Данные", "W", "W", 2)  // простой в минутах
-	f.SetColWidth("Данные", "X", "X", 5)  // средний уровень сигнала
+	f.SetColWidth(sheetName, "U", "U", 5)  // ПП
+	f.SetColWidth(sheetName, "V", "V", 10) // ИД
+	f.SetColWidth(sheetName, "W", "W", 2)  // простой в минутах
+	f.SetColWidth(sheetName, "X", "X", 5)  // средний уровень сигнала
 
-	f.SetCellStyle("Данные", "U"+rowH2, "X1000", styleForText)   // Применяем стиль к диапазону ячеек
-	f.SetCellStyle("Данные", "U"+rowStart, "X"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "U"+rowH2, "X1000", styleForText)   // Применяем стиль к диапазону ячеек
+	f.SetCellStyle(sheetName, "U"+rowStart, "X"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
 
-	f.SetColWidth("Данные", "Y", "Y", 10) // Отступ
+	f.SetColWidth(sheetName, "Y", "Y", 10) // Отступ
 	// Коммутаторы с ошибками
-	f.SetColWidth("Данные", "Z", "Z", 10)   //имя коммутатора
-	f.SetColWidth("Данные", "AA", "AA", 10) // Отсутствует входное напряжение
-	f.SetColWidth("Данные", "AB", "AB", 10) // Низкий уровень заряда батареи
-	f.SetColWidth("Данные", "AC", "AC", 10) // Не доступен
+	f.SetColWidth(sheetName, "Z", "Z", 10)   //имя коммутатора
+	f.SetColWidth(sheetName, "AA", "AA", 10) // Отсутствует входное напряжение
+	f.SetColWidth(sheetName, "AB", "AB", 10) // Низкий уровень заряда батареи
+	f.SetColWidth(sheetName, "AC", "AC", 10) // Не доступен
 
-	f.SetCellStyle("Данные", "Z"+rowH2, "Z1000", styleForText)    // Применяем стиль к диапазону ячеек
-	f.SetCellStyle("Данные", "Z"+rowStart, "AC"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
+	// f.SetCellStyle(sheetName, "Z"+rowH2, "Z1000", styleForText)    // Применяем стиль к диапазону ячеек
+	// f.SetCellStyle(sheetName, "Z"+rowStart, "AC"+rowH2, styleForH) // Применяем стиль к диапазону ячеек
 
 	//объединяем ячейки для заголовка
 
-	if err := f.MergeCell("Данные", "A"+rowStart, "E"+rowStart); err != nil {
+	if err := f.MergeCell(sheetName, "A"+rowStart, "E"+rowStart); err != nil {
 		log.Error("Ошибка при объединении ячеек", slog.String("A", rowStart), slog.String("E", rowStart), slog.String("error", err.Error()))
 	}
 
-	if err := f.MergeCell("Данные", "G"+rowStart, "L"+rowStart); err != nil {
+	if err := f.MergeCell(sheetName, "G"+rowStart, "L"+rowStart); err != nil {
 		log.Error("Ошибка при объединении ячеек", slog.String("G", rowStart), slog.String("L", rowStart), slog.String("error", err.Error()))
 	}
 
-	if err := f.MergeCell("Данные", "N"+rowStart, "S"+rowStart); err != nil {
+	if err := f.MergeCell(sheetName, "N"+rowStart, "S"+rowStart); err != nil {
 		log.Error("Ошибка при объединении ячеек", slog.String("N", rowStart), slog.String("S", rowStart), slog.String("error", err.Error()))
 	}
 
-	if err := f.MergeCell("Данные", "U"+rowStart, "X"+rowStart); err != nil {
+	if err := f.MergeCell(sheetName, "U"+rowStart, "X"+rowStart); err != nil {
 		log.Error("Ошибка при объединении ячеек", slog.String("U", rowStart), slog.String("X", rowStart), slog.String("error", err.Error()))
 	}
 
-	if err := f.MergeCell("Данные", "Z"+rowStart, "AC"+rowStart); err != nil {
-		log.Error("Ошибка при объединении ячеек", slog.String("Z", rowStart), slog.String("AC", rowStart), slog.String("error", err.Error()))
-	}
+	// if err := f.MergeCell(sheetName, "Z"+rowStart, "AC"+rowStart); err != nil {
+	// 	log.Error("Ошибка при объединении ячеек", slog.String("Z", rowStart), slog.String("AC", rowStart), slog.String("error", err.Error()))
+	// }
 
-	if err := f.MergeCell("Данные", "AE"+rowStart, "AF"+rowStart); err != nil {
-		log.Error("Ошибка при объединении ячеек", slog.String("AE", rowStart), slog.String("AF", rowStart), slog.String("error", err.Error()))
-	}
+	// if err := f.MergeCell(sheetName, "AE"+rowStart, "AF"+rowStart); err != nil {
+	// 	log.Error("Ошибка при объединении ячеек", slog.String("AE", rowStart), slog.String("AF", rowStart), slog.String("error", err.Error()))
+	// }
 
 	// заголовоки
 	//Замена ЭП
-	f.SetCellStr("Данные", "A"+rowStart, "Замена ЭП")
+	f.SetCellStr(sheetName, "A"+rowStart, "Замена ЭП")
 	// №	id	Напряжение	горизонт 	участок
-	f.SetCellStr("Данные", "A"+rowH2, "№")
-	f.SetCellStr("Данные", "B"+rowH2, "Id")
-	f.SetCellStr("Данные", "C"+rowH2, "Вольтаж")
-	f.SetCellStr("Данные", "D"+rowH2, "Горизонт")
-	f.SetCellStr("Данные", "E"+rowH2, "Участок")
+	f.SetCellStr(sheetName, "A"+rowH2, "№")
+	f.SetCellStr(sheetName, "B"+rowH2, "Id")
+	f.SetCellStr(sheetName, "C"+rowH2, "Вольтаж")
+	f.SetCellStr(sheetName, "D"+rowH2, "Горизонт")
+	f.SetCellStr(sheetName, "E"+rowH2, "Участок")
 	//Узлы не на связи
-	f.SetCellStr("Данные", "G"+rowStart, "Узлы не на связи")
+	f.SetCellStr(sheetName, "G"+rowStart, "Узлы не на связи")
 	// №	id	Имя	последний hardbeet	горизонт	участок
-	f.SetCellStr("Данные", "G"+rowH2, "№")
-	f.SetCellStr("Данные", "H"+rowH2, "Id")
-	f.SetCellStr("Данные", "I"+rowH2, "Имя")
-	f.SetCellStr("Данные", "J"+rowH2, "Последний hardbeet")
-	f.SetCellStr("Данные", "K"+rowH2, "Горизонт")
-	f.SetCellStr("Данные", "L"+rowH2, "Участок")
+	f.SetCellStr(sheetName, "G"+rowH2, "№")
+	f.SetCellStr(sheetName, "H"+rowH2, "Id")
+	f.SetCellStr(sheetName, "I"+rowH2, "Имя")
+	f.SetCellStr(sheetName, "J"+rowH2, "Последний hardbeet")
+	f.SetCellStr(sheetName, "K"+rowH2, "Горизонт")
+	f.SetCellStr(sheetName, "L"+rowH2, "Участок")
 
-	f.SetCellStr("Данные", "N"+rowStart, "Метки без локаций")
+	f.SetCellStr(sheetName, "N"+rowStart, "Метки без локаций")
 	//№	имя	id	последний location	горизонт	участок
-	f.SetCellStr("Данные", "N"+rowH2, "№")
-	f.SetCellStr("Данные", "O"+rowH2, "Имя")
-	f.SetCellStr("Данные", "P"+rowH2, "Id")
-	f.SetCellStr("Данные", "Q"+rowH2, "Последний hardbeet")
-	f.SetCellStr("Данные", "R"+rowH2, "Горизонт")
-	f.SetCellStr("Данные", "S"+rowH2, "Участок")
+	f.SetCellStr(sheetName, "N"+rowH2, "№")
+	f.SetCellStr(sheetName, "O"+rowH2, "Имя")
+	f.SetCellStr(sheetName, "P"+rowH2, "Id")
+	f.SetCellStr(sheetName, "Q"+rowH2, "Последний hardbeet")
+	f.SetCellStr(sheetName, "R"+rowH2, "Горизонт")
+	f.SetCellStr(sheetName, "S"+rowH2, "Участок")
 
-	f.SetCellStr("Данные", "U"+rowStart, "Узлы к проверке / релокации")
+	f.SetCellStr(sheetName, "U"+rowStart, "Узлы к проверке / релокации")
 	//№	id	простой мин. ~	Средний уровень сигнала
-	f.SetCellStr("Данные", "U"+rowH2, "№")
-	f.SetCellStr("Данные", "V"+rowH2, "Id")
-	f.SetCellStr("Данные", "W"+rowH2, "простой мин. ~")
-	f.SetCellStr("Данные", "X"+rowH2, "Средний уровень сигнала")
+	f.SetCellStr(sheetName, "U"+rowH2, "№")
+	f.SetCellStr(sheetName, "V"+rowH2, "Id")
+	f.SetCellStr(sheetName, "W"+rowH2, "простой мин. ~")
+	f.SetCellStr(sheetName, "X"+rowH2, "Средний уровень сигнала")
 
-	f.SetCellStr("Данные", "Z"+rowStart, "Коммутаторы с ошибками")
-	f.SetCellStr("Данные", "AE"+rowStart, "Манипуляции диспетчера с системой")
+	// f.SetCellStr(sheetName, "Z"+rowStart, "Коммутаторы с ошибками")
+	// f.SetCellStr(sheetName, "AE"+rowStart, "Манипуляции диспетчера с системой")
 
 	// Добавляем данные в таблицу ЭП
 	// Преобразуем строку rowStart в int
@@ -290,7 +258,7 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 			return
 		}
 
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
@@ -364,7 +332,7 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 			return
 		}
 
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
@@ -417,13 +385,13 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 			return
 		}
 
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
 		ch++
 	}
-
+	prepareColomWith(f, sheetName, numCols)
 	//Узлы к проверке / релокации
 
 	//  -------------------------------
@@ -660,6 +628,9 @@ func DeleteFile(nameFile string, log *slog.Logger) {
 // makeFileReportBat создает файл отчета в формате Excel время замены ЭП по узлам
 func makeFileReportBat(nodeBats []nodes.NodeBatsForExel, log *slog.Logger, timezone string, nameFile string) {
 
+	var sheetName string = "Данные"
+	numCols := 8 // 8 столбцов
+
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
@@ -685,56 +656,12 @@ func makeFileReportBat(nodeBats []nodes.NodeBatsForExel, log *slog.Logger, timez
 	}()
 
 	//переименовать лист
-	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+	if err := f.SetSheetName("Sheet1", sheetName); err != nil {
 		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
 		return
 	}
 	//определить стиль
-	styleForText, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   false,
-			Color:  "000000",
-			Italic: false,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-	})
-	if err != nil {
-		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
-	}
-
-	styleForH, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   true,
-			Color:  "000000",
-			Italic: true,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-		Fill: excelize.Fill{
-			Type:    "pattern",
-			Color:   []string{"999999"},
-			Pattern: 1,
-		},
-	})
+	styleForText, styleForH, err := createReportStyles(f)
 	if err != nil {
 		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
 	}
@@ -754,11 +681,11 @@ func makeFileReportBat(nodeBats []nodes.NodeBatsForExel, log *slog.Logger, timez
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &row); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForH)
+		f.SetCellStyle(sheetName, cell, cell2, styleForH)
 
 	}
 
@@ -787,12 +714,14 @@ func makeFileReportBat(nodeBats []nodes.NodeBatsForExel, log *slog.Logger, timez
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForText)
+		f.SetCellStyle(sheetName, cell, cell2, styleForText)
 	}
+
+	prepareColomWith(f, sheetName, numCols)
 
 	if err := f.SaveAs(nameFile + "_bat.xlsx"); err != nil {
 		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
@@ -838,6 +767,9 @@ func GenerateReportsGas(cfg *config.Config, log *slog.Logger, db *db.SQLDatabase
 
 func makeFileReportGas(gasDataMap []gas.GasDataBD, log *slog.Logger, timezone, nameFile string) {
 
+	var sheetName string = "Данные"
+	numCols := 8 // 8 столбцов
+
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
@@ -873,57 +805,13 @@ func makeFileReportGas(gasDataMap []gas.GasDataBD, log *slog.Logger, timezone, n
 	}()
 
 	//определить стиль
-	styleForText, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   false,
-			Color:  "000000",
-			Italic: false,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-	})
-	if err != nil {
-		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
-	}
-
-	styleForH, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   true,
-			Color:  "000000",
-			Italic: true,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-		Fill: excelize.Fill{
-			Type:    "pattern",
-			Color:   []string{"999999"},
-			Pattern: 1,
-		},
-	})
+	styleForText, styleForH, err := createReportStyles(f)
 	if err != nil {
 		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
 	}
 
 	//переименовать лист
-	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+	if err := f.SetSheetName("Sheet1", sheetName); err != nil {
 		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
 		return
 	}
@@ -941,11 +829,11 @@ func makeFileReportGas(gasDataMap []gas.GasDataBD, log *slog.Logger, timezone, n
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &row); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForH)
+		f.SetCellStyle(sheetName, cell, cell2, styleForH)
 
 	}
 
@@ -970,13 +858,15 @@ func makeFileReportGas(gasDataMap []gas.GasDataBD, log *slog.Logger, timezone, n
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForText)
+		f.SetCellStyle(sheetName, cell, cell2, styleForText)
 
 	}
+
+	prepareColomWith(f, sheetName, numCols)
 
 	if err := f.SaveAs(nameFile + "_gas.xlsx"); err != nil {
 		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
@@ -990,6 +880,8 @@ func GenerateReportsLampOFNode(lampOfNode map[int]map[int]*staff.ListItem, log *
 func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *slog.Logger, cfg *config.Config, objectId int, nodeId int) {
 
 	location, err := time.LoadLocation(cfg.Api[objectId].TimeZone)
+	var sheetName string = "Данные"
+	numCols := 8 // 8 столбцов
 	if err != nil {
 		log.Error("Ошибка загрузки часового пояса: ", slog.String("error", err.Error()))
 		location = time.UTC // Используем UTC по умолчанию,
@@ -1041,56 +933,12 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 	}()
 
 	//переименовать лист
-	if err := f.SetSheetName("Sheet1", "Данные"); err != nil {
+	if err := f.SetSheetName("Sheet1", sheetName); err != nil {
 		log.Error("Ошибка при переименовании листа", slog.String("error", err.Error()))
 		return
 	}
 	//определить стиль
-	styleForText, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   false,
-			Color:  "000000",
-			Italic: false,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-	})
-	if err != nil {
-		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
-	}
-
-	styleForH, err := f.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "000000", Style: 1},
-			{Type: "top", Color: "000000", Style: 1},
-			{Type: "bottom", Color: "000000", Style: 1},
-			{Type: "right", Color: "000000", Style: 1},
-		},
-		Font: &excelize.Font{
-			Bold:   true,
-			Color:  "000000",
-			Italic: true,
-			Family: "Time New Roman",
-		},
-		Alignment: &excelize.Alignment{
-			Horizontal: "center",
-			Vertical:   "center",
-		},
-		Fill: excelize.Fill{
-			Type:    "pattern",
-			Color:   []string{"999999"},
-			Pattern: 1,
-		},
-	})
+	styleForText, styleForH, err := createReportStyles(f)
 	if err != nil {
 		log.Error("Ошибка при создании стиля для текста", slog.String("error", err.Error()))
 	}
@@ -1111,11 +959,11 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &row); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &row); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForH)
+		f.SetCellStyle(sheetName, cell, cell2, styleForH)
 
 	}
 
@@ -1144,15 +992,108 @@ func makeFileReportLampOfNode(lampOfNode map[int]map[int]*staff.ListItem, log *s
 			log.Error("Ошибка при преобразовании координат:", slog.String("error", err.Error()))
 			return
 		}
-		if err := f.SetSheetRow("Данные", cell, &rowData); err != nil {
+		if err := f.SetSheetRow(sheetName, cell, &rowData); err != nil {
 			log.Error("Ошибка при добавлении строки:", slog.String("error", err.Error()))
 			return
 		}
-		f.SetCellStyle("Данные", cell, cell2, styleForText)
+		f.SetCellStyle(sheetName, cell, cell2, styleForText)
 	}
+
+	prepareColomWith(f, sheetName, numCols)
 
 	if err := f.SaveAs("Report" + "_nodeloc.xlsx"); err != nil {
 		log.Error("Ошибка при сохранении файла", slog.String("error", err.Error()))
 	}
 
+}
+
+// setColumnWidth устанавливает ширину столбца на листе.
+func setColumnWidth(f *excelize.File, sheetName, colLetter string, width float64) {
+	if err := f.SetColWidth(sheetName, colLetter, colLetter, width); err != nil {
+		slog.Error("Ошибка при изменении ширины столбца", slog.String("error", err.Error()))
+	}
+}
+
+func prepareColomWith(f *excelize.File, sheetName string, numCols int) {
+	for col := 1; col <= numCols; col++ {
+		colLetter, err := excelize.ColumnNumberToName(col)
+		if err != nil {
+			slog.Error("Ошибка при получении имени столбца", slog.String("error", err.Error()))
+			continue
+		}
+
+		// Рассчитываем ширину столбца на основе содержимого
+		maxWidth := 0
+		for row := 1; row <= 4; row++ {
+			cellValue, err := f.GetCellValue(sheetName, colLetter+strconv.Itoa(row))
+			if err != nil {
+				slog.Error("Ошибка при получении значения ячейки", slog.String("error", err.Error()))
+				continue
+			}
+			cellLength := len([]rune(cellValue)) // Используем []rune для корректного подсчета символов Unicode
+			if cellLength > maxWidth {
+				maxWidth = cellLength
+			}
+		}
+
+		// Устанавливаем ширину столбца, используя вынесенную функцию
+		width := float64(maxWidth) + 4 // Добавляем небольшой отступ
+		setColumnWidth(f, sheetName, colLetter, width)
+	}
+}
+
+// createReportStyles задает стили для отчетов в формате Excel.
+func createReportStyles(f *excelize.File) (int, int, error) {
+
+	styleForText, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   false,
+			Color:  "000000",
+			Italic: false,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+	})
+	if err != nil {
+		return styleForText, 0, err
+	}
+
+	styleForH, err := f.NewStyle(&excelize.Style{
+		Border: []excelize.Border{
+			{Type: "left", Color: "000000", Style: 1},
+			{Type: "top", Color: "000000", Style: 1},
+			{Type: "bottom", Color: "000000", Style: 1},
+			{Type: "right", Color: "000000", Style: 1},
+		},
+		Font: &excelize.Font{
+			Bold:   true,
+			Color:  "000000",
+			Italic: true,
+			Family: "Time New Roman",
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"999999"},
+			Pattern: 1,
+		},
+	})
+
+	if err != nil {
+		return styleForText, styleForH, err
+	}
+
+	return styleForText, styleForH, nil
 }

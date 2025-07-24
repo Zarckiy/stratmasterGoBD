@@ -187,7 +187,7 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger, cfg *config.Config) 
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
 func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
-	const maxWorkers = 10 // Больше 8 воргашор не ест
+	const maxWorkers = 10 // Больше 10 воргашор не ест
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(nodes))
 	tasks := make(chan *NodesAdminDBBat)

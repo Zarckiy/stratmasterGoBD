@@ -257,12 +257,13 @@ func MakeGetRequest(apcl *APIClient, url string, cfg *config.Config) ([]byte, er
 		return nil, err
 	}
 
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Add("Authorization", "Bearer "+apcl.Token)
-
 	var response *http.Response
 	for attempt := 1; attempt <= 5; attempt++ {
+
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json")
+		req.Header.Add("Authorization", "Bearer "+apcl.Token)
+
 		response, err = client.Do(req)
 		if err == nil {
 			break

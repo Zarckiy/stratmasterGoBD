@@ -3,6 +3,7 @@ package tree
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
@@ -84,4 +85,55 @@ func SelectNodeTree(db *db.SQLDatabase, obj string, tsFrom string, tsTo string) 
 		nodeData = append(nodeData, data)
 	}
 	return nodeData, nil
+}
+
+func TreeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase, cfg *config.Config, TreeNodesMap map[string]*NodeData) {
+	// var err error
+	log.Info("Начало работы с деревом узлов")
+	for _, apiapiClients := range apiClients {
+		cfgMany := &config.ApiConfig{}
+		apiResponse, err := GetTree(apiapiClients, cfg)
+		if err != nil {
+			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
+			continue
+		} else {
+			for _, val := range cfg.Api {
+				if val.Name == apiapiClients.NameMine {
+					if val.Many {
+						cfgMany = &val
+						break
+					}
+				}
+			}
+			if !cfgMany.Many {
+				TreeNodesMap[apiapiClients.NameMine] = apiResponse
+
+			} else {
+				for _, cfgVal := range cfgMany.ManyName {
+					apiRespLayer := &NodeData{}
+					for _, val := range apiResponse.Data {
+						if val.Self.LayerID == cfgVal.Id {
+							node := Node{
+								Self:   val.Self,
+								Parent: val.Parent,
+								RSSI:   val.RSSI,
+								Hops:   val.Hops,
+							}
+							apiRespLayer.Data = append(apiRespLayer.Data, node)
+						}
+					}
+					TreeNodesMap[cfgVal.Name] = apiRespLayer
+				}
+
+			}
+			// TreeNodes = apiapiClients.NameMine
+		}
+	}
+	log.Info("Сохранение дерева узлов в БД")
+	err := SavaTree(db, TreeNodesMap)
+	if err != nil {
+		log.Error("Error", slog.String("Ошибка при сохранении данных по дереву", err.Error()))
+	} else {
+		log.Info("Дерево успешно сохранено в БД")
+	}
 }

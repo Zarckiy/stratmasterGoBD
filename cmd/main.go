@@ -8,6 +8,7 @@ import (
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
+	"stratmastergodb/internal/cronjobs"
 	db "stratmastergodb/internal/database"
 	"stratmastergodb/internal/handlers"
 	"stratmastergodb/internal/logger"
@@ -15,7 +16,7 @@ import (
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/reports"
 	"stratmastergodb/internal/logic/staff"
-	"stratmastergodb/internal/logic/tree"
+	"stratmastergodb/internal/maincontext"
 	"strconv"
 	"sync"
 	"time"
@@ -37,7 +38,9 @@ var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для уз�
 // var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
 var GasDataBD []gas.GasDataBD
-var TreeNodesMap = make(map[string]*tree.NodeData) //карта для хранения данных по узлам из админки MP
+
+// var TreeNodesMap = make(map[string]*tree.NodeData) //карта для хранения данных по узлам из админки MP
+
 func main() {
 
 	//инициализация конфига
@@ -70,6 +73,21 @@ func main() {
 	if err != nil {
 		log.Error("Error", slog.String("Ошибка при подключении к БД ", err.Error()))
 	}
+
+	//инициализируем контест
+	context := maincontext.NewMainContext(apiClients, cfg, log, database)
+
+	//иницализация cron-задач
+
+	// Получаем объект cron'а
+	cronInstance, err := cronjobs.StartCronJobs(context)
+	if err != nil {
+		log.Error("Ошибка при старте cron'а: %v", slog.String("", err.Error()))
+	}
+
+	// Запускаем cron-диспетчер
+	go cronInstance.Start()
+
 	//defer database.Close()
 	go startAPP(database, log, cfg)
 
@@ -125,23 +143,7 @@ func main() {
 			go saveStaff(database, log)
 			go saveNodes(database, log)
 			gasWork(apiClients, log, cfg, database)
-			treeWork(apiClients, log, database, cfg)
-			// for _, val := range noda {
-			// 	// fmt.Println("key noda = ", key)
-			// 	val.NotWorkingNodesCFromA()
-			// }
 
-			// for key, node := range noda {
-			// 	fmt.Printf("noda[%s].nodeC: %d\n", key, len(node.NodeC))
-			// 	fmt.Printf("noda[%s].nodeA: %d\n", key, len(node.NodeA))
-			// 	fmt.Printf("noda[%s].nodeNWC: %d\n", key, len(node.NotWorkingC))
-			// 	fmt.Printf("noda[%s].nodeNWA: %d\n", key, len(node.NotWorkingA))
-			// 	fmt.Printf("noda[%s].CforA: %d\n", key, len(node.AforC))
-			// 	fmt.Printf("noda[%s].ЭП: %d\n", key, len(node.NodeCBat))
-			// 	fmt.Printf("noda[%s].ЭП255: %d\n", key, len(node.NodeCBat25))
-			// 	//fmt.Println(node.NodeCBat)
-			// 	fmt.Println(node.NodeCBat25)
-			// }
 		}
 	}()
 
@@ -611,6 +613,7 @@ func GetNodesBDBatTmp(db *db.SQLDatabase, log *slog.Logger) {
 }
 
 // addNodesToBD предназначена для добавления узлов во временную таблицу для расчета разрядки ЭП
+// TODO проверить на выполнение кода else
 func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.RespNodeAdmin, db *db.SQLDatabase, log *slog.Logger) {
 	log.Info("Старт добавления узлов в БД  info.nodes_bats_tmp")
 	defer log.Info("Завершение добавления узлов в БД  info.nodes_bats_tmp")
@@ -755,57 +758,6 @@ func gasWork(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, 
 	gas.DeleteGasBD(database, log, cfg)
 }
 
-func treeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase, cfg *config.Config) {
-	// var err error
-	log.Info("Начало работы с деревом узлов")
-	for _, apiapiClients := range apiClients {
-		cfgMany := &config.ApiConfig{}
-		apiResponse, err := tree.GetTree(apiapiClients, cfg)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
-			continue
-		} else {
-			for _, val := range cfg.Api {
-				if val.Name == apiapiClients.NameMine {
-					if val.Many {
-						cfgMany = &val
-						break
-					}
-				}
-			}
-			if !cfgMany.Many {
-				TreeNodesMap[apiapiClients.NameMine] = apiResponse
-
-			} else {
-				for _, cfgVal := range cfgMany.ManyName {
-					apiRespLayer := &tree.NodeData{}
-					for _, val := range apiResponse.Data {
-						if val.Self.LayerID == cfgVal.Id {
-							node := tree.Node{
-								Self:   val.Self,
-								Parent: val.Parent,
-								RSSI:   val.RSSI,
-								Hops:   val.Hops,
-							}
-							apiRespLayer.Data = append(apiRespLayer.Data, node)
-						}
-					}
-					TreeNodesMap[cfgVal.Name] = apiRespLayer
-				}
-
-			}
-			// TreeNodes = apiapiClients.NameMine
-		}
-	}
-	log.Info("Сохранение дерева узлов в БД")
-	err := tree.SavaTree(db, TreeNodesMap)
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при сохранении данных по дереву", err.Error()))
-	} else {
-		log.Info("Дерево успешно сохранено в БД")
-	}
-}
-
 // функция для проверки раъзряда ЭП на узлах с использованием mutex
 func checkBattery(log *slog.Logger, database *db.SQLDatabase, cfg *config.Config) {
 	var err error
@@ -864,7 +816,7 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	gasWork(apiClients, log, cfg, database)
 	//сохранение данных в БД
 
-	treeWork(apiClients, log, database, cfg)
+	// treeWork(apiClients, log, database, cfg)
 
 	// for key, val := range noda {
 	// 	fmt.Println("key noda = ", key)
