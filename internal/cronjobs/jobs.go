@@ -12,14 +12,16 @@ func StartCronJobs(ctx *maincontext.MainContext) (*cron.Cron, error) {
 
 	// Регистрация наших функций по расписанию
 	if _, err := c.AddFunc("@every 1m", func() {
-		RunEveryMinute(ctx.ApiClients, ctx.Log, ctx.DataBase, ctx.Cfg, ctx.TreeNodesMap)
+		RunEveryMinute(ctx.GetApiClients(), ctx.GetLogger(), ctx.GetDB(), ctx.GetCfg(), ctx.GetTreeNodesMap())
 	}); err != nil {
 		return nil, err
 	}
 	if _, err := c.AddFunc("@hourly", RunHourly); err != nil {
 		return nil, err
 	}
-	if _, err := c.AddFunc("@daily", RunDaily); err != nil {
+	if _, err := c.AddFunc(ctx.Cfg.App.TimeOutBat, func() {
+		RunDaily(ctx.GetApiClients(), ctx.GetLogger(), ctx.GetDB(), ctx.GetCfg(), ctx.GetNodesAdmin())
+	}); err != nil {
 		return nil, err
 	}
 

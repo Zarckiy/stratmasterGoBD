@@ -48,7 +48,7 @@ type AppConfig struct {
 	LogFile        string `yaml:"log_file"`
 	BatVolt        int    `yaml:"bat_volt"`
 	TimeOutToken   int    `yaml:"timeout_token"`
-	TimeOutBat     int    `yaml:"time_for_bat"`
+	TimeOutBat     string `yaml:"time_for_bat"`
 	Port           int    `yaml:"port"`
 	MyIP           string `yaml:"my_ip"`
 	TimeHistoryGas int    `yaml:"time_history_gas"`

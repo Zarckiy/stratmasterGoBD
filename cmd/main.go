@@ -32,8 +32,6 @@ var apiNodeResponses = make(map[string]*nodes.ResponseNode)
 var apiStaffResponses = make(map[string]*staff.RespStaff)
 var noda = make(map[string]*nodes.Nodes)
 
-var nodesAdmin = make(map[string]*nodes.RespNodeAdmin) //карта для хранения данных по узлам из админки MP
-var nodesAdminMy []*nodes.NodesAdminDBBat              //карта для узлов из БД мониторинга
 // var lampForNode *staff.StaffForDB
 // var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
@@ -106,27 +104,27 @@ func main() {
 	tickerToken := time.NewTicker(time.Duration(cfg.App.TimeOutToken) * time.Minute)
 	defer tickerToken.Stop()
 
-	tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
-	defer tickerBat.Stop()
+	// tickerBat := time.NewTicker(time.Duration(cfg.App.TimeOutBat) * time.Minute)
+	// defer tickerBat.Stop()
 
-	//го рутина для получения данных необходимых для расчета замены ЭП и сохранения в БД
-	go func() {
-		for range tickerBat.C {
-			mu.Lock()
-			if isRunning {
-				log.Info("Функция checkBattery уже выполняется, повторный запуск невозможен.")
-				mu.Unlock()
-				continue
-			}
-			isRunning = true
-			mu.Unlock()
-			checkBattery(log, database, cfg)
-			mu.Lock()
-			isRunning = false
-			mu.Unlock()
-		}
+	// //го рутина для получения данных необходимых для расчета замены ЭП и сохранения в БД
+	// go func() {
+	// 	for range tickerBat.C {
+	// 		mu.Lock()
+	// 		if isRunning {
+	// 			log.Info("Функция checkBattery уже выполняется, повторный запуск невозможен.")
+	// 			mu.Unlock()
+	// 			continue
+	// 		}
+	// 		isRunning = true
+	// 		mu.Unlock()
+	// 		checkBattery(log, database, cfg)
+	// 		mu.Lock()
+	// 		isRunning = false
+	// 		mu.Unlock()
+	// 	}
 
-	}()
+	// }()
 	// Запускаем горутину для получения токенов
 	go func() {
 		for range tickerToken.C {
@@ -189,7 +187,7 @@ func main() {
 				isRunning = false
 				mu.Unlock()
 			}()
-			checkBattery(log, database, cfg)
+			nodes.CheckBattery(context.GetApiClients(), context.GetLogger(), context.GetDB(), context.GetCfg(), context.GetNodesAdmin())
 		}()
 
 		response := map[string]interface{}{
@@ -553,154 +551,6 @@ func saveStaff(db *db.SQLDatabase, log *slog.Logger) {
 	}
 }
 
-// getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
-func getAllNodesAdmin(apiClient []*api.APIClient, log *slog.Logger, cfg *config.Config) {
-	for _, apiClient := range apiClient {
-		resp, err := nodes.GetNodesAdminMP(apiClient, log, cfg)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
-		} else {
-			resp.Name = apiClient.NameMine
-			nodesAdmin[apiClient.NameMine] = resp
-			fmt.Println("nodesAdmin: ", nodesAdmin)
-		}
-	}
-}
-
-// GetNodesBDBatTmp предназначена для получения данных по узлам из БД из таблицы со временными данными по ЭП
-func GetNodesBDBatTmp(db *db.SQLDatabase, log *slog.Logger) {
-	log.Info("Получение данных по узлам из базы данных")
-	sql := `SELECT 
-	source_node_address,
-	first_date,
-	bat_valot_first,
-	second_date,
-	bat_valot_second,
-	not_work_time,
-	mine_name,
-	calc_date,
-	note
-	FROM info.nodes_bats_tmp`
-	rows, err := db.Query(sql)
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при получении данных из БД", err.Error()))
-		return
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var nodeAdmin nodes.NodesAdminDBBat
-		err := rows.Scan(&nodeAdmin.SourceNodeAddress,
-			&nodeAdmin.FirstDate,
-			&nodeAdmin.BatVolFirst,
-			&nodeAdmin.SecondDate,
-			&nodeAdmin.BatVolSecond,
-			&nodeAdmin.NotWorkTime,
-			&nodeAdmin.MineName,
-			&nodeAdmin.CalcDate,
-			&nodeAdmin.Note,
-		)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при сканировании строки", err.Error()))
-			continue
-		}
-		nodesAdminMy = append(nodesAdminMy, &nodeAdmin)
-	}
-
-	if err = rows.Err(); err != nil {
-		log.Error("Error", slog.String("Ошибка при обработке строк", err.Error()))
-	}
-}
-
-// addNodesToBD предназначена для добавления узлов во временную таблицу для расчета разрядки ЭП
-// TODO проверить на выполнение кода else
-func addNodesToBD(nodesDB []*nodes.NodesAdminDBBat, nodesApi map[string]*nodes.RespNodeAdmin, db *db.SQLDatabase, log *slog.Logger) {
-	log.Info("Старт добавления узлов в БД  info.nodes_bats_tmp")
-	defer log.Info("Завершение добавления узлов в БД  info.nodes_bats_tmp")
-	layout := time.RFC3339
-	//var nodes NodesAdminDBBat
-	//сравниваем список узлов из админки МП и таблицы с узлами БД
-	//если узел есть в БД то удаляем его из списка узлов в БД
-	for _, nodeAPI := range nodesApi {
-		for _, nodeData := range nodeAPI.Data {
-			if len(nodeData.NetworkObjectState) > 0 {
-				if nodeData.NetworkObjectState[0].ObjectType == "POINT_C" {
-					//log.Info(fmt.Sprintf("SourceNodeAddress: %d", nodeData.SourceNodeAddress))
-					if nodeData.SourceNodeAddress > 999999 || nodeData.SourceNodeAddress < 5000 {
-						continue
-					}
-					if nodesDB != nil {
-						nodeExist := false
-						for _, nodeDB := range nodesDB {
-							if nodeDB.SourceNodeAddress == nodeData.SourceNodeAddress {
-								nodeExist = true
-								break
-							}
-						}
-						if !nodeExist {
-							// log.Info("добавляем узел в переменную nodes")
-							// Преобразование строки даты и времени в формат Unix
-							firstDate, err := time.Parse(layout, nodeData.CreatedDate)
-							if err != nil {
-								log.Error("Error", slog.String("Ошибка при парсинге даты", err.Error()))
-								continue
-							}
-
-							insertNodeAdminSQL := `INSERT INTO info.nodes_bats_tmp (
-													source_node_address,
-													first_date,
-													mine_name) 
-													VALUES ($1,$2,$3)
-													`
-
-							sql, err := db.Query(insertNodeAdminSQL,
-								nodeData.SourceNodeAddress,
-								firstDate.Unix()*1000,
-								nodeAPI.Name,
-							)
-							if err != nil {
-								log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat25", err.Error()))
-							} else {
-								// log.Info("Узел сохранен в БД")
-								sql.Close()
-							}
-						}
-
-					} else {
-						// log.Info("добавляем узел в БД")
-
-						// Преобразование строки даты и времени в формат Unix
-						firstDate, err := time.Parse(layout, nodeData.CreatedDate)
-						if err != nil {
-							log.Error("Error", slog.String("Ошибка при парсинге даты", err.Error()))
-							continue
-						}
-
-						insertNodeAdminSQL := `INSERT INTO info.nodes_bats_tmp (
-							source_node_address,
-							first_date,
-							mine_name)
-								 VALUES ($1,$2,$3)
-							`
-
-						sql, err := db.Query(insertNodeAdminSQL,
-							nodeData.SourceNodeAddress,
-							firstDate.Unix()*1000,
-							nodeAPI.Name,
-						)
-						if err != nil {
-							log.Error("Error", slog.String("Ошибка при сохранении узла в БД node.NodeCBat25", err.Error()))
-						} else {
-							// log.Info("Узел сохранен в БД")
-							sql.Close()
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
 func getAllGas(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -758,43 +608,6 @@ func gasWork(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, 
 	gas.DeleteGasBD(database, log, cfg)
 }
 
-// функция для проверки раъзряда ЭП на узлах с использованием mutex
-func checkBattery(log *slog.Logger, database *db.SQLDatabase, cfg *config.Config) {
-	var err error
-
-	// mu.Lock()
-	// if isRunning {
-	// 	fmt.Println("Функция checkBattery уже выполняется, повторный запуск невозможен.")
-	// 	mu.Unlock()
-	// 	return
-	// }
-	// isRunning = true
-	// mu.Unlock()
-	getAllNodesAdmin(apiClients, log, cfg)
-	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-	nodesAdminMy = nil
-	GetNodesBDBatTmp(database, log)
-
-	maxRetries := 9
-	for retries := 0; retries < maxRetries; retries++ {
-		log.Info("Попытка получения истории узлов (checkBattery): ", slog.Int("Попытка ", retries+1))
-		err = nodes.GetHistoryOneNode(apiClients, nodesAdminMy, database, log, cfg)
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при работах с историей узла", err.Error()))
-			time.Sleep(5 * time.Second) // Задержка перед повторной попыткой
-			continue
-		}
-		// retries = 0
-		break // Выход из цикла, если ошибок нет
-	}
-
-	if err != nil {
-		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
-	} else {
-		log.Info("История узлов успешно обработана (checkBattery)")
-	}
-}
-
 func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 	// var err error
 	//Получение токенов на всех клиентов объявленных в конфиге
@@ -804,11 +617,11 @@ func startAPP(database *db.SQLDatabase, log *slog.Logger, cfg *config.Config) {
 
 	// fmt.Println("lampForNode: ", lampForNode)
 	// временнр ---
-	GetNodesBDBatTmp(database, log)
-	getAllNodesAdmin(apiClients, log, cfg)
-	addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
-	nodesAdminMy = nil
-	GetNodesBDBatTmp(database, log)
+	// GetNodesBDBatTmp(database, log)
+	// getAllNodesAdmin(apiClients, log, cfg)
+	// addNodesToBD(nodesAdminMy, nodesAdmin, database, log)
+	// nodesAdminMy = nil
+	// GetNodesBDBatTmp(database, log)
 
 	//получение данных по персоналу
 	getAllStaff(apiClients, log, cfg)

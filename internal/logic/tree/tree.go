@@ -92,11 +92,13 @@ func TreeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 	log.Info("Начало работы с деревом узлов")
 	for _, apiapiClients := range apiClients {
 		cfgMany := &config.ApiConfig{}
+		log.Info("Tree вызов функции GetTree")
 		apiResponse, err := GetTree(apiapiClients, cfg)
 		if err != nil {
 			log.Error("Error", slog.String("Ошибка при получении данных для клиента ", err.Error()))
 			continue
 		} else {
+			log.Info("Tree начало цикла для определения количества имён объектов")
 			for _, val := range cfg.Api {
 				if val.Name == apiapiClients.NameMine {
 					if val.Many {
@@ -106,9 +108,11 @@ func TreeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 				}
 			}
 			if !cfgMany.Many {
+				log.Info("Tree если нет множества имён объектов")
 				TreeNodesMap[apiapiClients.NameMine] = apiResponse
 
 			} else {
+				log.Info("Tree если есть множество имён объектов")
 				for _, cfgVal := range cfgMany.ManyName {
 					apiRespLayer := &NodeData{}
 					for _, val := range apiResponse.Data {
@@ -122,6 +126,7 @@ func TreeWork(apiClients []*api.APIClient, log *slog.Logger, db *db.SQLDatabase,
 							apiRespLayer.Data = append(apiRespLayer.Data, node)
 						}
 					}
+					log.Info("Tree присвоение данных в массив TreeNodesMap")
 					TreeNodesMap[cfgVal.Name] = apiRespLayer
 				}
 

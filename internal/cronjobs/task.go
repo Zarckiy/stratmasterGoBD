@@ -6,6 +6,7 @@ import (
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/tree"
 	"time"
 )
@@ -23,6 +24,9 @@ func RunHourly() {
 }
 
 // Запуск cron-задач ежедневно в полночь
-func RunDaily() {
-	fmt.Println("Cron Выполняется ежедневно в полночь:", time.Now())
+func RunDaily(apiClients []*api.APIClient, log *slog.Logger, database *db.SQLDatabase, cfg *config.Config, nodesAdmin map[string]*nodes.RespNodeAdmin) {
+
+	nodes.CheckBattery(apiClients, log, database, cfg, nodesAdmin)
+
+	fmt.Println("Cron Выполняется ежедневно в 01:00:", time.Now())
 }

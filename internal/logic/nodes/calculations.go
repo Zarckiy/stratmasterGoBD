@@ -15,6 +15,21 @@ import (
 	"time"
 )
 
+var mu sync.Mutex // для синхронизации доступа к cashProcess
+
+// Функция, проверяющая состояние и устанавливающая флаги для обработанных узлов
+func processNode(node *NodesAdminDBBat) bool {
+	mu.Lock()
+	defer mu.Unlock()
+
+	if cashProcess[node.SourceNodeAddress] {
+		return false
+	}
+
+	cashProcess[node.SourceNodeAddress] = true
+	return true
+}
+
 // DistributeNodes - распределение узлов
 func (n *Nodes) DistributeNodes(nodes *ResponseNode, log *slog.Logger) {
 	log.Info("Распределение узлов на С/А")
@@ -186,10 +201,10 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger, cfg *config.Config) 
 }
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
-func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
-	const maxWorkers = 10 // Больше 10 воргашор не ест
+func GetHistoryOneNode(apcl []*api.APIClient, nodes *[]*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
+	const maxWorkers = 8 // Больше 8 воргашор не ест
 	var wg sync.WaitGroup
-	errCh := make(chan error, len(nodes))
+	errCh := make(chan error, len(*nodes))
 	tasks := make(chan *NodesAdminDBBat)
 
 	timeNow := time.Now().Unix() * 1000
@@ -197,12 +212,21 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 	worker := func() {
 		defer wg.Done()
 		for node := range tasks {
+			if cashProcess[node.SourceNodeAddress] {
+				continue
+			}
 			var timeStart int64
 			// // Проверка на валидность SourceNodeAddress
 			// if node.SourceNodeAddress == 0 || node.SourceNodeAddress > 999999 || node.SourceNodeAddress < 1000 {
 			// 	continue
 			// }
 			if timeNow-node.CalcDate.Int64 < 86400001 {
+				ok := processNode(node)
+				if ok {
+					log.Info("Узел уже обработан в течении 2 суток и добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+				} else {
+					log.Info("Узел уже обработан в течении 2 суток и не добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+				}
 				continue // Если узел был обновлен менее суток назад, пропускаем его
 			}
 			// Проверка на валидность FirstDate
@@ -242,6 +266,12 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 
 					sheets := resp.Data.TotalRecords / 2000
 					if sheets == 0 {
+						ok := processNode(node)
+						if ok {
+							log.Info("Мало записей добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+						} else {
+							log.Info("Мало записей не добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+						}
 						continue
 					}
 					nodesTmp := NodesAdminDBBat{
@@ -335,7 +365,12 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 							}
 						}
 					}
-
+					ok := processNode(node)
+					if ok {
+						log.Info("Узел обработан и добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+					} else {
+						log.Info("Узел обработан и не добавлен в список исключения", slog.Int("SourceNodeAddress", node.SourceNodeAddress))
+					}
 				}
 			}
 		}
@@ -349,7 +384,7 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes []*NodesAdminDBBat, db *db.S
 		go worker()
 	}
 
-	filteredNodes := filterConnectedValidNodes(nodes, cfg)
+	filteredNodes := filterConnectedValidNodes(*nodes, cfg)
 	// Отправка задач
 	for _, node := range filteredNodes {
 		tasks <- node
@@ -383,105 +418,6 @@ func filterConnectedValidNodes(nodes []*NodesAdminDBBat, cfg *config.Config) []*
 		}
 	}
 	return filtered
-}
-
-// saveNodesBats предназначена для сохранения узла в БД info.nodes_bats
-// принимает на вход структуру NodesAdminDBBat, базу данных и логгер
-func saveNodesBats(node *NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger) {
-	log.Info("Сохраняем узел в БД с данными по ЭП", slog.Int("ID = ", node.SourceNodeAddress))
-
-	sql := `INSERT INTO info.nodes_bats (
-	source_node_address,
-	first_date,
-	bat_valot_first,
-	second_date,
-	bat_valot_second,
-	not_work_time,
-	mine_name,
-	calc_date,
-	note)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9);`
-
-	req, err := db.Query(sql,
-		node.SourceNodeAddress,
-		node.FirstDate.Int64,
-		node.BatVolFirst.Int64,
-		node.SecondDate.Int64,
-		node.BatVolSecond.Int64,
-		node.NotWorkTime.Int64,
-		node.MineName.String,
-		node.CalcDate.Int64,
-		node.Note.String,
-	)
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при сохранении узла в БД info.nodes_bats", err.Error()))
-	} else {
-		log.Info("Узел сохранен в БД")
-		req.Close()
-	}
-
-}
-
-// updateNodesBatsTmp предназначена для обновления узла в БД info.nodes_bats_tmp
-// принимает на вход структуру NodesAdminDBBat, базу данных и логгер
-func updateNodesBatsTmp(node *NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger) {
-
-	log.Info("Обновление узла в БД")
-	sql := `UPDATE info.nodes_bats_tmp
-	SET 
-	first_date=$8,
-	bat_valot_second=$2,
-	second_date=$3,
-	note=$4,
-	calc_date=$5,
-	bat_valot_first=$6,
-	not_work_time=$7
-	WHERE source_node_address=$1;`
-
-	req, err := db.Exec(sql,
-		node.SourceNodeAddress,
-		node.BatVolSecond.Int64,
-		node.SecondDate.Int64,
-		node.Note.String,
-		node.CalcDate.Int64,
-		node.BatVolFirst.Int64,
-		node.NotWorkTime.Int64,
-		node.FirstDate.Int64,
-	)
-	if err != nil {
-		log.Error("Error", slog.String("Ошибка при обновлении узла в БД info.nodes_bats_tmp", err.Error()))
-	} else {
-		log.Info("Узел обновлен в БД info.nodes_bats_tmp")
-		rowsAffected, err := req.RowsAffected()
-		if err != nil {
-			log.Error("Error", slog.String("Ошибка при получении количества затронутых строк в info.nodes_bats_tmp", err.Error()))
-		} else {
-			log.Info(fmt.Sprintf("Количество затронутых строк при обновлении данных в info.nodes_bats_tmp : %d", rowsAffected))
-		}
-	}
-}
-
-// получаем данные по узлам из БД info.nodes_bats_tmp
-func GetNodeBats(db *db.SQLDatabase, log *slog.Logger) ([]NodeBatsForExel, error) {
-	sql := `SELECT source_node_address, first_date, bat_valot_first, second_date, bat_valot_second, not_work_time, mine_name, calc_date, note
-	FROM info.nodes_bats`
-	rows, err := db.Query(sql)
-	if err != nil {
-		log.Error("Ошибка при получении данных по узлам из БД", "error", err)
-		return nil, err
-	}
-	defer rows.Close()
-
-	var nodeBats []NodeBatsForExel
-	for rows.Next() {
-		var data NodeBatsForExel
-		if err := rows.Scan(&data.SourceNodeAddress, &data.FirstDataInt, &data.BatVolFirst, &data.SecondDateInt, &data.BatVolSecond, &data.NotWorkTime, &data.Object, &data.CalcDateInt, &data.Note); err != nil {
-			log.Error("Ошибка при чтении данных по узлам из БД", "error", err)
-			return nil, err
-		}
-		nodeBats = append(nodeBats, data)
-	}
-	return nodeBats, nil
 }
 
 func DivisionNodeBatsByObject(batData []NodeBatsForExel) map[string][]NodeBatsForExel {

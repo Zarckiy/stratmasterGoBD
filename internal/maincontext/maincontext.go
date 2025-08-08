@@ -5,6 +5,7 @@ import (
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/tree"
 	"sync"
 )
@@ -12,11 +13,13 @@ import (
 type MainContext struct {
 	mu sync.Mutex
 
-	ApiClients   []*api.APIClient
+	ApiClients   []*api.APIClient // список клиентов API
 	Log          *slog.Logger
 	DataBase     *db.SQLDatabase
 	Cfg          *config.Config
-	TreeNodesMap map[string]*tree.NodeData
+	TreeNodesMap map[string]*tree.NodeData // Для дерева узлов
+
+	NodesAdmin map[string]*nodes.RespNodeAdmin
 }
 
 func NewMainContext(apiClients []*api.APIClient, cfg *config.Config, log *slog.Logger, db *db.SQLDatabase) *MainContext {
@@ -26,6 +29,8 @@ func NewMainContext(apiClients []*api.APIClient, cfg *config.Config, log *slog.L
 		Log:          log,
 		DataBase:     db,
 		TreeNodesMap: map[string]*tree.NodeData{},
+
+		NodesAdmin: map[string]*nodes.RespNodeAdmin{},
 	}
 
 }
@@ -59,4 +64,18 @@ func (mc *MainContext) GetTreeNodesMap() map[string]*tree.NodeData {
 	mc.mu.Lock()
 	defer mc.mu.Unlock()
 	return mc.TreeNodesMap
+}
+
+func (mc *MainContext) GetNodesAdmin() map[string]*nodes.RespNodeAdmin {
+	mc.mu.Lock()
+	defer mc.mu.Unlock()
+	return mc.NodesAdmin
+}
+
+// Setters для полей
+
+func (mc *MainContext) SetNodesAdmin(nodesAdmin map[string]*nodes.RespNodeAdmin) {
+	mc.mu.Lock()
+	defer mc.mu.Unlock()
+	mc.NodesAdmin = nodesAdmin
 }

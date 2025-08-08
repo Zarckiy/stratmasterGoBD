@@ -19,7 +19,6 @@ import (
 
 // makeFileReport создает файл отчета в формате Excel узлы и персонал
 func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespStaff, log *slog.Logger, staffDB []staff.RespStaffNotLocation, timezone string) {
-
 	var sheetName string = "Данные"
 	numCols := 80 // 8 столбцов
 
@@ -532,23 +531,23 @@ func makeFileReport(data *nodes.Nodes, nameFile string, staffData *staff.RespSta
 }
 
 func GenerateReportsNodes(cfg *config.Config, data map[string]*nodes.Nodes, staffAll map[string]*staff.RespStaff, db *db.SQLDatabase, log *slog.Logger) {
-
+	arrNames := []string{}
 	staffNotLoc, err := staff.GetNotLoccationStaffBD(db, log)
 	if err != nil {
 		log.Error("Ошибка получения данных по меткам из БД: ", slog.String("error", err.Error()))
 		return
 	}
 	mapStaffNotLoc := staff.DivisionLampByObject(staffNotLoc)
-
 	if data != nil {
 		for _, val := range cfg.Api {
 			if val.Many {
 				for _, valName := range val.ManyName {
-					makeFileReport(data[valName.Name], val.NameRus, staffAll[valName.Name], log, mapStaffNotLoc[valName.Name], val.TimeZone)
-
+					makeFileReport(data[valName.Name], valName.NameRus, staffAll[valName.Name], log, mapStaffNotLoc[valName.Name], val.TimeZone)
+					arrNames = append(arrNames, valName.Name)
 				}
 			} else {
 				makeFileReport(data[val.Name], val.NameRus, staffAll[val.Name], log, mapStaffNotLoc[val.Name], val.TimeZone)
+				arrNames = append(arrNames, val.Name)
 			}
 		}
 	} else {
@@ -556,7 +555,6 @@ func GenerateReportsNodes(cfg *config.Config, data map[string]*nodes.Nodes, staf
 	}
 
 	ArchiveFile(cfg, log, "node")
-
 }
 
 // функция архивирования подготовленных файлов только по конфигу
@@ -566,6 +564,7 @@ func ArchiveFile(cfg *config.Config, log *slog.Logger, nameArh string) {
 	// Форматируем дату в строку
 	dateString := currentDate.Format("02-01-2006")
 	// Формируем имя файла архива
+
 	archiveFileName := "Reports_" + nameArh + "_" + dateString + ".zip"
 
 	// Создаем новый zip-архив
@@ -580,12 +579,24 @@ func ArchiveFile(cfg *config.Config, log *slog.Logger, nameArh string) {
 	defer zipWriter.Close()
 
 	for _, val := range cfg.Api {
-		fileName := val.NameRus + "_" + nameArh + ".xlsx"
-		err = addToZip(zipWriter, fileName)
-		if err != nil {
-			log.Error("Ошибка добавления файла в zip-архив: ", slog.String("error", err.Error()))
-			return
+		if val.Many {
+			for _, valName := range val.ManyName {
+				fileName := valName.NameRus + "_" + nameArh + ".xlsx"
+				err = addToZip(zipWriter, fileName)
+				if err != nil {
+					log.Error("Ошибка добавления файла в zip-архив: ", slog.String("error", err.Error()))
+					return
+				}
+			}
+		} else {
+			fileName := val.NameRus + "_" + nameArh + ".xlsx"
+			err = addToZip(zipWriter, fileName)
+			if err != nil {
+				log.Error("Ошибка добавления файла в zip-архив: ", slog.String("error", err.Error()))
+				return
+			}
 		}
+
 	}
 
 	log.Info("Архивирование завершено успешно")
