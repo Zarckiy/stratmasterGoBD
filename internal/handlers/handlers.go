@@ -6,9 +6,11 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/config"
 	db "stratmastergodb/internal/database"
+	"stratmastergodb/internal/logger"
 	"stratmastergodb/internal/logic/gas"
 	"stratmastergodb/internal/logic/nodes"
 	"stratmastergodb/internal/logic/reports"
@@ -136,6 +138,18 @@ func RespGasDataToExcelHandler(cfg *config.Config, log *slog.Logger, w http.Resp
 // - В случае успеха: JSON-объект с полученными данными дерева узлов.
 // - В случае ошибки: HTTP-ответ с соответствующим сообщением об ошибке и кодом состояния.
 func RespNodeTreeHandler(db *db.SQLDatabase, log *slog.Logger, cfg *config.Config, w http.ResponseWriter, r *http.Request) {
+
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 	var nodeData []tree.NodeTreeDB
 	var err error
 

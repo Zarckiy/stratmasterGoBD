@@ -3,12 +3,24 @@ package gas
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"runtime/debug"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
 )
 
-func GetGasData(apcl *api.APIClient, cfg *config.Config) (*ResponseGasData, error) {
+func GetGasData(apcl *api.APIClient, cfg *config.Config, log *slog.Logger) (*ResponseGasData, error) {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 	rg := &ResponseGasData{}
 	if apcl.Token != "" {
 		url, err := common.GenerateURL(apcl.URL, "gas", apcl.Https)

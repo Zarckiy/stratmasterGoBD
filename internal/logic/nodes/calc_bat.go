@@ -56,11 +56,13 @@ func CheckBattery(apiClients []*api.APIClient, log *slog.Logger, database *db.SQ
 		log.Error("Error", slog.String("Не удалось обработать историю узла после нескольких попыток", err.Error()))
 	} else {
 		log.Info("История узлов успешно обработана (checkBattery)")
+		cashProcess = make(map[int]bool) // очищаем кэш после успешной обработки
 	}
 }
 
 // getAllNodesAdmin предназначена для получения данных по узлам из МаинПаса
 func getAllNodesAdmin(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config, nodesAdmin map[string]*RespNodeAdmin) {
+
 	for _, apiClient := range apiClients {
 		resp, err := GetNodesAdminMP(apiClient, log, cfg)
 		if err != nil {
@@ -75,6 +77,7 @@ func getAllNodesAdmin(apiClients []*api.APIClient, log *slog.Logger, cfg *config
 
 // addNodesToBD предназначена для добавления узлов во временную таблицу для расчета разрядки ЭП info.nodes_bats_tmp
 // TODO проверить на выполнение кода else
+// TODO переписать на на использование единого запроса для добавления узлов
 func addNodesToBD(nodesDB []*NodesAdminDBBat, nodesApi map[string]*RespNodeAdmin, db *db.SQLDatabase, log *slog.Logger) {
 	log.Info("Старт добавления узлов в БД  info.nodes_bats_tmp")
 	defer log.Info("Завершение добавления узлов в БД  info.nodes_bats_tmp")

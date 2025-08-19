@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"slices"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
@@ -17,7 +18,7 @@ import (
 
 var mu sync.Mutex // для синхронизации доступа к cashProcess
 
-// Функция, проверяющая состояние и устанавливающая флаги для обработанных узлов
+// Функция, проверяющая состояние и устанавливающая флаги для обработанных узлов если узел уже обработан то возвращает false
 func processNode(node *NodesAdminDBBat) bool {
 	mu.Lock()
 	defer mu.Unlock()
@@ -202,6 +203,7 @@ func GetNodesAdminMP(apcl *api.APIClient, log *slog.Logger, cfg *config.Config) 
 
 // GetHistoryNode предназначена для получения истории узла С по его ID за временной промежуток
 func GetHistoryOneNode(apcl []*api.APIClient, nodes *[]*NodesAdminDBBat, db *db.SQLDatabase, log *slog.Logger, cfg *config.Config) error {
+
 	const maxWorkers = 8 // Больше 8 воргашор не ест
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(*nodes))
@@ -211,8 +213,21 @@ func GetHistoryOneNode(apcl []*api.APIClient, nodes *[]*NodesAdminDBBat, db *db.
 
 	worker := func() {
 		defer wg.Done()
+
+		// Обработка паники
+		defer func() {
+			if r := recover(); r != nil {
+				// Зарегистрировать панику с уровнем "error"
+				log.Error("Программа вызвала панику:",
+					"recovered", r,
+					"stack_trace", string(debug.Stack()),
+				)
+			}
+		}()
+
 		for node := range tasks {
-			if cashProcess[node.SourceNodeAddress] {
+			if !processNode(node) {
+				log.Info("Узел уже обработан и добавлен в список исключения", slog.Int("SourceNodeAddress", int(node.SourceNodeAddress)))
 				continue
 			}
 			var timeStart int64

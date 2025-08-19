@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
@@ -34,6 +35,18 @@ func (s *RespStaffNotLocation) NotLocation(apistaf Staff, key string) {
 // GetDataStaff предназначена для получения данных по персоналу на данный момент зарегистрированного в системе для
 // подсчета меток не на связи из системы MinePass
 func GetDataStaff(apcl *api.APIClient, cfg *config.Config) (*RespStaff, error) {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+				"additional_context", "Подробности контекста",
+			)
+		}
+	}()
 	resp := &RespStaff{}
 	var respBody []byte
 	var log = logger.GetLogger()
@@ -74,6 +87,18 @@ func GetDataStaff(apcl *api.APIClient, cfg *config.Config) (*RespStaff, error) {
 }
 
 func (s *ResponseBodyHumanAdminMP) getHumanAdminMP(apcl *api.APIClient, cfg *config.Config) error {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+				"additional_context", "Подробности контекста",
+			)
+		}
+	}()
 	url, err := common.GenerateURL(apcl.URL, "human", apcl.Https)
 	if err != nil {
 		return err
@@ -104,6 +129,18 @@ func (s *ResponseBodyHumanAdminMP) getHumanAdminMP(apcl *api.APIClient, cfg *con
 	return nil
 }
 func ParseResponseBodyHumanAdminMP(raw *ResponseBodyHumanAdminMPRaw) (body []HumanBody, count int, err error) {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+				"additional_context", "Подробности контекста",
+			)
+		}
+	}()
 	// Первый элемент — массив HumanBody
 	if len(raw.Body) < 2 {
 		return nil, 0, fmt.Errorf("ожидается минимум два элемента в body")
@@ -178,6 +215,7 @@ func (s *ResponseStaffHistory) getAllLampMapByID(apcl *api.APIClient, id string,
 }
 
 func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo string, cfg *config.Config) (lampListItem map[int]map[int]*ListItem, err error) {
+
 	log := logger.GetLogger()
 	lampAdmin := &ResponseLampAdmin{}
 	lampListItem = make(map[int]map[int]*ListItem)
@@ -260,6 +298,17 @@ func CalculationLampForNode(apcl *api.APIClient, node int, tsFrom string, tsTo s
 }
 
 func GetNotLoccationStaffBD(bd *db.SQLDatabase, log *slog.Logger) ([]RespStaffNotLocation, error) {
+
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 	OP := "GetNotLoccationStaffBD"
 	var resp []RespStaffNotLocation
 	var err error

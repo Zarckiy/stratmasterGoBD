@@ -2,6 +2,7 @@ package gas
 
 import (
 	"log/slog"
+	"runtime/debug"
 	"stratmastergodb/internal/config"
 )
 
@@ -13,6 +14,16 @@ import (
 //
 // возвращать запись для БД с учетом показаний по газу
 func CalcAlarm(gas map[string]*ResponseGasData, cfgMy *config.Config, log *slog.Logger) ([]GasDataBD, error) {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 	log.Info("Начало обработки данных по газу")
 	// GD := GasDataBD{}
 	AllGD := []GasDataBD{}
@@ -82,6 +93,16 @@ func CalcAlarm(gas map[string]*ResponseGasData, cfgMy *config.Config, log *slog.
 }
 
 func calcAlarmForOne(gas map[string]*ResponseGasData, nameObject string, ams map[string]float32, log *slog.Logger) []GasDataBD {
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 
 	GD := GasDataBD{}
 

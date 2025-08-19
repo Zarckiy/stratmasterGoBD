@@ -46,7 +46,7 @@ func Init(level string, format string, output string) error {
 		if err != nil {
 			return fmt.Errorf("не удалось открыть файл для логирования: %s", err)
 		}
-		handler = slog.NewJSONHandler(file, &slog.HandlerOptions{Level: slogLevel})
+		handler = slog.NewJSONHandler(file, &slog.HandlerOptions{AddSource: true, Level: slogLevel})
 	}
 
 	// Создаем общий логгер

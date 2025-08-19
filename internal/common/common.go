@@ -26,7 +26,7 @@ import (
 //	 4 - страница,
 //	 5 - кол-во строк на странице
 //
-// TODO определить эндпоинт для газа и персонала
+
 func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...string) (string, error) {
 	firstUrl := "http://"
 	if flagHttps {
@@ -49,7 +49,6 @@ func GenerateURL(url string, flag string, flagHttps bool, optionalParams ...stri
 		}
 		//http://map.minepass.rpm/api/v1/history/tag?sna=30262&ts_from=1743620400000&ts_to=1743706799000&size=200&page=1
 
-		//TODO по результату ответа от Володи сформировать правильный URL c использованием firstUrl
 	case "lampFromAdmin":
 		return firstUrl + "adminapi." + url + "/v1/api/net-object", nil
 	case "lampHistoryFromMap":

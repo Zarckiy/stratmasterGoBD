@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"stratmastergodb/internal/api"
 	"stratmastergodb/internal/common"
 	"stratmastergodb/internal/config"
@@ -41,6 +42,19 @@ var GasDataBD []gas.GasDataBD
 
 func main() {
 
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+				"additional_context", "Подробности контекста",
+			)
+		}
+	}()
+
 	//инициализация конфига
 	cfg, err := config.NewConfig("config/config.yaml")
 	if err != nil {
@@ -60,6 +74,7 @@ func main() {
 		log.Error("Error", slog.String("Ошибка при переименовании газа", err.Error()))
 		panic(err)
 	}
+
 	//инициализация клиентов из конфига
 	for _, client := range cfg.Api {
 		apiClient := api.NewAPIClient(client.Name, client.Adress, client.User, client.Password, client.Https)
@@ -73,15 +88,57 @@ func main() {
 	}
 
 	//инициализируем контест
-	context := maincontext.NewMainContext(apiClients, cfg, log, database)
+	contextMy := maincontext.NewMainContext(apiClients, cfg, log, database)
 
 	//иницализация cron-задач
 
 	// Получаем объект cron'а
-	cronInstance, err := cronjobs.StartCronJobs(context)
+	cronInstance, err := cronjobs.StartCronJobs(contextMy)
 	if err != nil {
 		log.Error("Ошибка при старте cron'а: %v", slog.String("", err.Error()))
 	}
+
+	//TODO нужно дописать определение версии zabbix в зависимости от версии нужно пороходить авторизацию с разными псевдонимами user или username
+	//
+	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
+	// zbxClient := zabbix.NewClient("http://192.168.80.6/api_jsonrpc.php")
+
+	// err = zbxClient.Login("Admin", "zabbix")
+	// if err != nil {
+	// 	fmt.Println("Ошибка авторизации:", err)
+	// 	return
+	// }
+
+	// hosts, err := zbxClient.GetHosts(context.Background())
+	// if err != nil {
+	// 	fmt.Println("Ошибка получения хостов:", err)
+	// 	return
+	// }
+
+	// groups, err := zbxClient.GetGroups(context.Background())
+	// if err != nil {
+	// 	fmt.Println("Ошибка получения группы:", err)
+	// 	return
+	// }
+
+	// problems, err := zbxClient.GetProblem(context.Background())
+	// if err != nil {
+	// 	fmt.Println("Ошибка получения проблем:", err)
+	// 	return
+	// }
+
+	// for _, problem := range problems {
+	// 	fmt.Printf("Проблема: %s, ID: %d\n", problem.Name, problem.EventID)
+	// }
+
+	// for _, group := range groups {
+	// 	fmt.Printf("ID группы: %d, Имя группы: %s\n", group.GroupID, group.Name)
+	// }
+
+	// for _, host := range hosts {
+	// 	fmt.Printf("ID: %s, Имя: %s\n", host.HostID, host.Name)
+	// }
+	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
 
 	// Запускаем cron-диспетчер
 	go cronInstance.Start()
@@ -187,7 +244,7 @@ func main() {
 				isRunning = false
 				mu.Unlock()
 			}()
-			nodes.CheckBattery(context.GetApiClients(), context.GetLogger(), context.GetDB(), context.GetCfg(), context.GetNodesAdmin())
+			nodes.CheckBattery(contextMy.GetApiClients(), contextMy.GetLogger(), contextMy.GetDB(), contextMy.GetCfg(), contextMy.GetNodesAdmin())
 		}()
 
 		response := map[string]interface{}{
@@ -237,7 +294,6 @@ func main() {
 	select {}
 }
 
-// TODO: Переписать функцию executeTasks для получения данных по API
 func getAllTokens(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config) {
 	for _, client := range apiClients {
 		err := client.GetToken(cfg)
@@ -562,7 +618,7 @@ func getAllGas(apiClients []*api.APIClient, log *slog.Logger, cfg *config.Config
 		go func(client *api.APIClient) {
 			defer wg.Done()
 			cfgMany := &config.ApiConfig{}
-			apiResponse, err := gas.GetGasData(client, cfg)
+			apiResponse, err := gas.GetGasData(client, cfg, log)
 			if err != nil {
 				log.Error("Error", slog.String("Ошибка при получении данных по газу для клиента "+client.NameMine, err.Error()))
 				return

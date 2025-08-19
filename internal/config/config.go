@@ -63,6 +63,7 @@ type AppConfig struct {
 // }
 
 func NewConfig(path string) (*Config, error) {
+
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -82,3 +83,5 @@ func NewConfig(path string) (*Config, error) {
 func daysToSeconds(days int) int {
 	return days * 24 * 60 * 60 // Конвертируем дни в ?миллисекунды
 }
+
+//TODO Добавить в структуру конфигурацию по zabbix

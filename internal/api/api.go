@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"stratmastergodb/internal/config"
 	"stratmastergodb/internal/logger"
 	"sync"
@@ -237,6 +238,17 @@ func (c *APIClient) RefreshTokens() (*AuthResponse, error) {
 // MakeGetRequest выполняет GET-запрос к указанному URL и возвращает ответ в виде байтового среза.
 func MakeGetRequest(apcl *APIClient, url string, cfg *config.Config) ([]byte, error) {
 
+	// Обработка паники
+	defer func() {
+		if r := recover(); r != nil {
+			// Зарегистрировать панику с уровнем "error"
+			log := logger.GetLogger()
+			log.Error("Программа вызвала панику:",
+				"recovered", r,
+				"stack_trace", string(debug.Stack()),
+			)
+		}
+	}()
 	//если токен получен больше времени чем указано в конфиге
 	for _, api := range cfg.Api {
 		if api.Name == apcl.NameMine {
