@@ -62,7 +62,7 @@ func (c *APIClient) GetToken(cfg *config.Config) error {
 	// c.Mutex.Lock()
 	// defer c.Mutex.Unlock()
 	log := logger.GetLogger()
-	// Если токен еще не истек, возвращаем его
+	// Если токен еще не истек, возвращаем егоsss
 	// log.Info("Выполняется проверка токена ")
 	// if c.ExpiresAt.After(time.Now().Add(time.Duration(c.BufferTime) * time.Second)) {
 	// 	slog.Info("Токен не истек")
