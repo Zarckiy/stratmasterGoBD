@@ -7,8 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"stratmastergodb/internal/common"
 	"strconv"
 )
+
+type ZabbixAPIClient interface {
+	GetZabbixVersion(ctx context.Context) (*ZabbixVersion, error)
+	Login(username, password string) error
+}
 
 // NewClient — конструктор нового клиента
 func NewClient(baseURL string) *ZabbixClient {
@@ -18,19 +24,42 @@ func NewClient(baseURL string) *ZabbixClient {
 	}
 }
 
-//TODO: написать проверу версии zabbix
+//TODO: использовать версию для формирования запроса если
 // в конфиге присвоить версию zabbix в отдельном поле
 
 // Login — метод для авторизации в Zabbix
-func (z *ZabbixClient) Login(username, password string) error {
-	request := Request{
-		JsonRPC: "2.0",
-		Method:  "user.login",
-		Params: map[string]string{
-			"username": username,
-			"password": password,
-		},
-		ID: 1,
+func (z *ZabbixClient) Login(username, password string, ver string) error {
+	var request Request
+	nVer, err := common.ParseVersion("6.0.1")
+	if err != nil {
+		return err
+	}
+
+	verssion, err := common.ParseVersion(ver)
+	if err != nil {
+		return err
+	}
+
+	if verssion.GreaterOrEqual(nVer) {
+		request = Request{
+			JsonRPC: "2.0",
+			Method:  "user.login",
+			Params: map[string]string{
+				"username": username,
+				"password": password,
+			},
+			ID: 1,
+		}
+	} else {
+		request = Request{
+			JsonRPC: "2.0",
+			Method:  "user.login",
+			Params: map[string]string{
+				"user":     username,
+				"password": password,
+			},
+			ID: 1,
+		}
 	}
 
 	response, err := z.sendRequest(request)
@@ -200,7 +229,72 @@ func (z *ZabbixClient) GetProblem(ctx context.Context) ([]*Event, error) {
 	return problems, nil
 }
 
-// TODO дописать метод
+// GetZabbixVersion - метод для получения версии Zabbix
 func (z ZabbixClient) GetZabbixVersion(ctx context.Context) (*ZabbixVersion, error) {
-	return nil, nil
+
+	request := Request{
+		JsonRPC: "2.0",
+		Method:  "apiinfo.version",
+		Params:  []string{},
+		ID:      1,
+	}
+
+	response, err := z.sendRequest(request)
+	if err != nil {
+		return nil, err
+	}
+
+	if response.Error != nil {
+		return nil, fmt.Errorf("ошибка получения версии Zabbix: %s (%d)", response.Error.Message, response.Error.Code)
+	}
+
+	var zabbixVersion ZabbixVersion
+
+	versionStr, ok := response.Result.(string)
+
+	if !ok {
+		return nil, fmt.Errorf("не удалось преобразовать версию Zabbix в строку")
+	}
+
+	zabbixVersion.Version = versionStr
+
+	return &zabbixVersion, nil
+}
+
+// TODO функция для построения request для запроса в zabbix
+func BuildZabbixRequest(token string, params ...string) Request {
+	switch params[0] {
+	case "login":
+		request := Request{
+			JsonRPC: "2.0",
+			Method:  "user.login",
+			Params: map[string]string{
+				"username": params[1],
+				"password": params[2],
+			},
+			ID: 1,
+		}
+		return request
+	case "problem":
+		request := Request{
+			JsonRPC: "2.0",
+			Method:  "problem.get",
+			Params: map[string]interface{}{
+				"output":   "extend",
+				"groupids": params[1],
+			},
+			ID:   2,
+			Auth: token,
+		}
+		return request
+	default:
+		return Request{
+			JsonRPC: "2.0",
+			Method:  "",
+			Params:  map[string]interface{}{},
+			ID:      2,
+			Auth:    token,
+		}
+	}
+
 }

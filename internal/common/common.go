@@ -2,7 +2,9 @@ package common
 
 import (
 	"fmt"
+	"regexp"
 	"stratmastergodb/internal/config"
+	"strconv"
 )
 
 // generateURL генерирует URL для запроса в зависимости от флага.
@@ -110,6 +112,67 @@ func GenerateNameForGas(cfg *config.Config) error {
 
 func DivisionByObject() {}
 
+type Version struct {
+	Major uint
+	Minor uint
+	Patch uint
+}
+
+func ParseVersion(versionString string) (*Version, error) {
+	// Регулярное выражение для извлечения частей версии
+	re := regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)`)
+	match := re.FindStringSubmatch(versionString)
+
+	if match == nil || len(match) != 4 {
+		return nil, fmt.Errorf("invalid version format: %s", versionString)
+	}
+
+	// Приводим извлеченные строки к числам
+	major, err := strconv.ParseUint(match[1], 10, 32)
+	if err != nil {
+		return nil, err
+	}
+	minor, err := strconv.ParseUint(match[2], 10, 32)
+	if err != nil {
+		return nil, err
+	}
+	patch, err := strconv.ParseUint(match[3], 10, 32)
+	if err != nil {
+		return nil, err
+	}
+
+	// Возвращаем структуру Version
+	version := &Version{
+		Major: uint(major),
+		Minor: uint(minor),
+		Patch: uint(patch),
+	}
+
+	return version, nil
+}
+
+// GreaterOrEqual сравнивает текущую версию с указанной и возвращает true, если текущая >= заданной
+func (v *Version) GreaterOrEqual(other *Version) bool {
+	if v.Major > other.Major {
+		return true
+	} else if v.Major < other.Major {
+		return false
+	}
+
+	if v.Minor > other.Minor {
+		return true
+	} else if v.Minor < other.Minor {
+		return false
+	}
+
+	return v.Patch >= other.Patch
+}
+
+// LessThan проверяет, меньше ли текущая версия заданной
+func (v *Version) LessThan(other *Version) bool {
+	return !(v.GreaterOrEqual(other))
+}
+
 // func DownloadMultipleFilesHandler(files []string, w http.ResponseWriter, r *http.Request) {
 // 	// // Список файлов для скачивания
 // 	// files := []string{
@@ -149,3 +212,5 @@ func DivisionByObject() {}
 // 		}
 // 	}
 // }
+
+//TODO функция для присвоения имени коммутатору по его IP

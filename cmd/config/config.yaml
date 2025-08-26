@@ -1,56 +1,79 @@
 api_clients:
-#  - name: "vorkuta"
-#    name_rus: "Воркутинская"
-#    adress: "minepass.vork.corp.local"
-#    https: false
-#    user: "stratmaster"
-#    password: "Str@t@S@f3ty"
-#    many: true
-#    many_name:
-#     - id: 1
-#       name: "vorkutinskaya"
-#       name_rus: "Воркутинская"
-#     - id: 2
-#       name: "zapolarnaya"
-#       name_rus: "Заполярная"
-#    cma_val:
-#     CH4: 0.5
-#     CO: 1
-#     CO2: 1
-#     O2: 1 
-#    timezone : "Europe/Moscow"
-#  - name: "vorgashor"
-#    name_rus: "Воргашорская"
-#    adress: "minepass.vorg.corp.local"
-#    https: false
-#    user: "stratmaster"
-#    password: "Str@t@S@f3ty"
-#    many: false
-#    cma_val:
-#     CH4: 0.5
-#     CO: 1
-#     CO2: 1
-#     O2: 1 
-#    timezone : "Europe/Moscow"
-#  - name: "koms"
-#    name_rus: "Комсомольская"
-#    adress: "minepass.koms.corp.local"
-#    https: false
-#    user: "stratmaster"
-#    password: "Str@t@S@f3ty"
-#    many: false
-#    cma_val:
-#     CH4: 0.5
-#     CO: 1
-#     CO2: 1
-#     O2: 1 
-#    timezone : "Europe/Moscow"
-  #  zabbix:
-  #   host: ""
-  #   version: "6.0"
-  #   user: "Admin"
-  #   password: "zabbix"
-  #   ups_group_id: "26" 
+ - name: "vorkuta"
+   name_rus: "Воркутинская"
+   adress: "minepass.vork.corp.local"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: true
+   many_name:
+    - id: 1
+      name: "vorkutinskaya"
+      name_rus: "Воркутинская"
+    - id: 2
+      name: "zapolarnaya"
+      name_rus: "Заполярная"
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1 
+   timezone : "Europe/Moscow"
+   zabbix_many:
+    - id: 1
+      host: "10.36.59.201"
+      version: ""
+      user: "dispatcher"
+      password: "dispatcher"
+      ups_group_id: 26 # ID группы ИБП в Zabbix
+      ups_group_name: "" #имя группы для ИБП в Zabbix
+    - id: 2
+      host: "10.36.51.201/zabbix"
+      version : ""
+      ups_grop_id: 27
+      user: "dispatcher"
+      password: "dispatcher"
+      ups_group_name: ""
+ - name: "vorgashor"
+   name_rus: "Воргашорская"
+   adress: "minepass.vorg.corp.local"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1 
+   timezone : "Europe/Moscow"
+   zabbix:
+    host: "10.36.55.201"
+    version: ""
+    user: "dispatcher"
+    password: "dispatcher"
+    ups_group_id: 26 # ID группы ИБП в Zabbix
+    ups_group_name: "" #имя группы для ИБП в Zabbix
+ - name: "koms"
+   name_rus: "Комсомольская"
+   adress: "minepass.koms.corp.local"
+   https: false
+   user: "stratmaster"
+   password: "Str@t@S@f3ty"
+   many: false
+   cma_val:
+    CH4: 0.5
+    CO: 1
+    CO2: 1
+    O2: 1 
+   timezone : "Europe/Moscow"
+   zabbix:
+    host: "10.36.52.201/zabbix"
+    version: ""
+    user: "dispatcher"
+    password: "dispatcher"
+    ups_group_id: 26
+    ups_group_name: "" #имя группы для ИБП в Zabbix
  - name: "rpm"
    name_rus: "РиддерПолиМеталл"
    adress: "minepass.rpm"
@@ -65,11 +88,12 @@ api_clients:
     O2: 1
    timezone : "Asia/Almaty"
    zabbix:
-    host: ""
-    version: "6.0"
+    host: "192.168.80.6"
+    version: ""
     user: "Admin"
     password: "zabbix"
-    ups_group_id: "26" 
+    ups_group_id: 26 # ID группы ИБП в Zabbix
+    ups_group_name: "" #имя группы для ИБП в Zabbix
 #  - name: "shdnk-1"
 #    adress: "minepass.shdnk-1.erg.kz"
 #    https: true  
@@ -95,11 +119,12 @@ api_clients:
     O2: 1
    timezone : "Asia/Almaty"
    zabbix:
-    host: ""
-    version: "6.0"
+    host: "10.87.32.4"
+    version: ""
     user: "Admin"
     password: "zabbix"
-    ups_group_id: "26"    
+    ups_group_id: 26  
+    ups_group_name: "" #имя группы для ИБП в Zabbix  
 #  - name: "shdnk-2"
 #    name_rus: "ШДНК-2"
 #    adress: "minepass.shdnk-2.erg.kz"

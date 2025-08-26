@@ -22,17 +22,19 @@ type DataBaseConfig struct {
 }
 
 type ApiConfig struct {
-	Name      string             `yaml:"name"`
-	NameRus   string             `yaml:"name_rus"`
-	Adress    string             `yaml:"adress"`
-	Https     bool               `yaml:"https"`
-	User      string             `yaml:"user"`
-	Password  string             `yaml:"password"`
-	Cma       map[string]float32 `yaml:"cma_val"`
-	TimeZone  string             `yaml:"timezone"`
-	Connected bool               `yaml:"connected"`
-	Many      bool               `yaml:"many"`      // флаг для работы с несколькими шахтами
-	ManyName  []ManyName         `yaml:"many_name"` // список шахт для работы с несколькими шахтами
+	Name       string             `yaml:"name"`
+	NameRus    string             `yaml:"name_rus"`
+	Adress     string             `yaml:"adress"`
+	Https      bool               `yaml:"https"`
+	User       string             `yaml:"user"`
+	Password   string             `yaml:"password"`
+	Cma        map[string]float32 `yaml:"cma_val"`
+	TimeZone   string             `yaml:"timezone"`
+	Connected  bool               `yaml:"connected"`
+	Many       bool               `yaml:"many"`      // флаг для работы с несколькими шахтами
+	ManyName   []ManyName         `yaml:"many_name"` // список шахт для работы с несколькими шахтами
+	Zabbix     ZabbixConfig       `yaml:"zabbix"`
+	ZabbixMany []ZabbixConfig     `yaml:"zabbix_many"`
 }
 
 type ManyName struct {
@@ -53,6 +55,17 @@ type AppConfig struct {
 	MyIP           string `yaml:"my_ip"`
 	TimeHistoryGas int    `yaml:"time_history_gas"`
 	ReportGas      int    `yaml:"report_gas"`
+}
+
+// TODO Дополнить пои необходимости конфигурацию по zabbix
+type ZabbixConfig struct {
+	Host         string `yaml:"host"`
+	Version      string `yaml:"version"` // получим в процессе работы
+	User         string `yaml:"user"`
+	Password     string `yaml:"password"`
+	UpsGroupId   int    `yaml:"ups_group_id"`
+	UpsGroupName string `yaml:"ups_group_name"`
+	Token        string
 }
 
 // type Cma struct {
@@ -83,5 +96,3 @@ func NewConfig(path string) (*Config, error) {
 func daysToSeconds(days int) int {
 	return days * 24 * 60 * 60 // Конвертируем дни в ?миллисекунды
 }
-
-//TODO Добавить в структуру конфигурацию по zabbix

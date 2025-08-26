@@ -16,6 +16,7 @@ import (
 	"stratmastergodb/internal/logic/reports"
 	"stratmastergodb/internal/logic/staff"
 	"stratmastergodb/internal/logic/tree"
+	"stratmastergodb/internal/zabbix"
 	"strconv"
 	"time"
 )
@@ -351,4 +352,9 @@ func RespConfigHandler(cfg *config.Config, w http.ResponseWriter, r *http.Reques
 	if err := json.NewEncoder(w).Encode(cfgResp.Api); err != nil {
 		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
 	}
+}
+
+func RespZabbixProblemUPSHandler(zabbixClients map[string]zabbix.ZabbixClient, w http.ResponseWriter, r *http.Request) {
+	// TODO получить проблемы по ИБП для каждого объекта
+	//
 }

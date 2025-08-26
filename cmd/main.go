@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"stratmastergodb/internal/logic/reports"
 	"stratmastergodb/internal/logic/staff"
 	"stratmastergodb/internal/maincontext"
+	"stratmastergodb/internal/zabbix"
 	"strconv"
 	"sync"
 	"time"
@@ -37,6 +39,7 @@ var noda = make(map[string]*nodes.Nodes)
 // var lampForNodeMAP = make(map[int]map[int]*staff.ListItem)
 var GasMap = make(map[string]*gas.ResponseGasData) // карта содержит данные по всем газоанализаторам в стринге указывается имя шахты
 var GasDataBD []gas.GasDataBD
+var ZabbixClients = make(map[string]zabbix.ZabbixClient)
 
 // var TreeNodesMap = make(map[string]*tree.NodeData) //карта для хранения данных по узлам из админки MP
 
@@ -101,43 +104,54 @@ func main() {
 	//TODO нужно дописать определение версии zabbix в зависимости от версии нужно пороходить авторизацию с разными псевдонимами user или username
 	//
 	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
-	// zbxClient := zabbix.NewClient("http://192.168.80.6/api_jsonrpc.php")
 
-	// err = zbxClient.Login("Admin", "zabbix")
+	zabbix.GetAllVersionsZabbix(cfg, context.Background(), log)
+
+	ZabbixClients = zabbix.MakeAllZabbixClients(cfg)
+
+	zbxClient := zabbix.NewClient("http://10.36.55.201/api_jsonrpc.php")
+	// err = zbxClient.Login("dispatcher", "dispatcher", cfg.Api)
 	// if err != nil {
 	// 	fmt.Println("Ошибка авторизации:", err)
 	// 	return
 	// }
 
-	// hosts, err := zbxClient.GetHosts(context.Background())
-	// if err != nil {
-	// 	fmt.Println("Ошибка получения хостов:", err)
-	// 	return
-	// }
+	hosts, err := zbxClient.GetHosts(context.Background())
+	if err != nil {
+		fmt.Println("Ошибка получения хостов:", err)
+		return
+	}
 
-	// groups, err := zbxClient.GetGroups(context.Background())
-	// if err != nil {
-	// 	fmt.Println("Ошибка получения группы:", err)
-	// 	return
-	// }
+	groups, err := zbxClient.GetGroups(context.Background())
+	if err != nil {
+		fmt.Println("Ошибка получения группы:", err)
+		return
+	}
 
-	// problems, err := zbxClient.GetProblem(context.Background())
-	// if err != nil {
-	// 	fmt.Println("Ошибка получения проблем:", err)
-	// 	return
-	// }
+	problems, err := zbxClient.GetProblem(context.Background())
+	if err != nil {
+		fmt.Println("Ошибка получения проблем:", err)
+		return
+	}
 
-	// for _, problem := range problems {
-	// 	fmt.Printf("Проблема: %s, ID: %d\n", problem.Name, problem.EventID)
-	// }
+	verssion, err := zbxClient.GetZabbixVersion(context.Background())
+	if err != nil {
+		fmt.Println("Ошибка получения версии Zabbix:", err)
+		return
+	}
+	fmt.Println(verssion.Version)
 
-	// for _, group := range groups {
-	// 	fmt.Printf("ID группы: %d, Имя группы: %s\n", group.GroupID, group.Name)
-	// }
+	for _, problem := range problems {
+		fmt.Printf("Проблема: %s, ID: %d\n", problem.Name, problem.EventID)
+	}
 
-	// for _, host := range hosts {
-	// 	fmt.Printf("ID: %s, Имя: %s\n", host.HostID, host.Name)
-	// }
+	for _, group := range groups {
+		fmt.Printf("ID группы: %d, Имя группы: %s\n", group.GroupID, group.Name)
+	}
+
+	for _, host := range hosts {
+		fmt.Printf("ID: %s, Имя: %s\n", host.HostID, host.Name)
+	}
 	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
 
 	// Запускаем cron-диспетчер
@@ -281,6 +295,9 @@ func main() {
 	http.HandleFunc("/api/v1/config", withCORS(func(w http.ResponseWriter, r *http.Request) {
 		handlers.RespConfigHandler(cfg, w, r)
 
+	}))
+	http.HandleFunc("/api/v1/zabbix/ibp", withCORS(func(w http.ResponseWriter, r *http.Request) {
+		handlers.RespZabbixProblemUPSHandler(ZabbixClients, w, r)
 	}))
 
 	// Запуск HTTP-сервера
