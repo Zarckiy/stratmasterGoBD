@@ -7,9 +7,10 @@ import (
 
 // ZabbixClient — основной клиент для работы с Zabbix
 type ZabbixClient struct {
-	baseURL string
-	token   string
-	client  *http.Client
+	baseURL   string
+	token     string
+	ups_group int
+	client    *http.Client
 }
 
 // Request — базовая структура запроса к Zabbix API
@@ -110,6 +111,7 @@ type Event struct {
 	SuppressionData []SuppressionData `json:"suppression_data"`
 	Suppressed      string            `json:"suppressed"`
 	Tags            []Tag             `json:"tags"`
+	ShortName       string
 }
 
 type ZabbixVersion struct {

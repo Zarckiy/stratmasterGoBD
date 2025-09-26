@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"stratmastergodb/internal/config"
 )
@@ -44,12 +45,14 @@ func MakeAllZabbixClients(cfg *config.Config) map[string]ZabbixClient {
 			for j, zabbixMany := range object.ZabbixMany {
 				zbxClient := NewClient("http://" + zabbixMany.Host + "/api_jsonrpc.php")
 				zbxClient.Login(zabbixMany.User, zabbixMany.Password, zabbixMany.Version)
+				zbxClient.ups_group = zabbixMany.UpsGroupId
 				ZabbixClients[object.ManyName[j].Name] = *zbxClient
 
 			}
 		} else {
 			zbxClient := NewClient("http://" + object.Zabbix.Host + "/api_jsonrpc.php")
 			zbxClient.Login(object.Zabbix.User, object.Zabbix.Password, object.Zabbix.Version)
+			zbxClient.ups_group = object.Zabbix.UpsGroupId
 			ZabbixClients[object.Name] = *zbxClient
 		}
 
@@ -57,5 +60,18 @@ func MakeAllZabbixClients(cfg *config.Config) map[string]ZabbixClient {
 	return ZabbixClients
 }
 
-//TODO получить данные по проблемам из Zabbix для ИБП для каждого объекта и отдать в хендлер
-// создать новые Клиенты для zabbix
+// TODO получить данные по проблемам из Zabbix для ИБП для каждого объекта и отдать в хендлер не возвращать ошибку
+func GetAllProblemsZabbixIBP(ctx context.Context, agentszabbix map[string]ZabbixClient, log *slog.Logger) (map[string][]*Event, error) {
+	var allProblems = make(map[string][]*Event)
+	for name, client := range agentszabbix {
+		if client.token != "" {
+			problems, err := client.GetProblem(ctx, client.ups_group)
+			if err != nil {
+				log.Error("при получении проблем для каждого объекта", slog.String("", err.Error()))
+			}
+			allProblems[name] = problems
+		}
+	}
+	fmt.Println(allProblems)
+	return allProblems, nil
+}

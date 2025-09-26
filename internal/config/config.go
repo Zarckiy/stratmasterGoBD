@@ -44,6 +44,7 @@ type ManyName struct {
 }
 
 type AppConfig struct {
+	Mode           string `yaml:"mode"`
 	LogLevel       string `yaml:"log_level"`
 	TimeOut        int    `yaml:"timeout"`
 	LogFormat      string `yaml:"log_format"`

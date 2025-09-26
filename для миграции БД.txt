@@ -280,3 +280,18 @@ CREATE TABLE info.tree_node(
 	"object_name" varchar NULL,
 	CONSTRAINT tree_node_pkg PRIMARY KEY (id)	
 )
+
+CREATE TABLE info.settings_ror (
+	setting_name varchar NULL,
+	object_name varchar NULL,
+	setting_val varchar NULL
+);
+COMMENT ON TABLE info.settings_ror IS 'Настройки для отчетов по ранним выездам';
+
+
+CREATE TABLE info.users_ror (
+	user_name varchar NULL,
+	"password" varchar NULL,
+	object_name varchar NULL
+);
+COMMENT ON TABLE info.users_ror IS 'Хранение пользователей для просмотра и формирования отчета по ранним выездам';

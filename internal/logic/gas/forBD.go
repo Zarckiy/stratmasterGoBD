@@ -1,7 +1,6 @@
 package gas
 
 import (
-	"fmt"
 	"log/slog"
 	"runtime/debug"
 	"stratmastergodb/internal/config"
@@ -77,7 +76,7 @@ func SelectGasBD(bd *db.SQLDatabase, log *slog.Logger, cfg *config.Config) ([]Ga
 		}
 	}()
 	query := `SELECT external_id, timestamp, name_staff, type_gas, value, node_id, object_name FROM info.gas WHERE timestamp > (EXTRACT(EPOCH FROM NOW())::bigint - ` + strconv.Itoa(cfg.App.ReportGas) + `)*1000 order by timestamp`
-	fmt.Println(query)
+	// fmt.Println(query)
 	rows, err := bd.Query(query)
 	if err != nil {
 		log.Error("Ошибка при выборе данных по газам", "error", err)

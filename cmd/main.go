@@ -101,7 +101,6 @@ func main() {
 		log.Error("Ошибка при старте cron'а: %v", slog.String("", err.Error()))
 	}
 
-	//TODO нужно дописать определение версии zabbix в зависимости от версии нужно пороходить авторизацию с разными псевдонимами user или username
 	//
 	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
 
@@ -109,49 +108,6 @@ func main() {
 
 	ZabbixClients = zabbix.MakeAllZabbixClients(cfg)
 
-	zbxClient := zabbix.NewClient("http://10.36.55.201/api_jsonrpc.php")
-	// err = zbxClient.Login("dispatcher", "dispatcher", cfg.Api)
-	// if err != nil {
-	// 	fmt.Println("Ошибка авторизации:", err)
-	// 	return
-	// }
-
-	hosts, err := zbxClient.GetHosts(context.Background())
-	if err != nil {
-		fmt.Println("Ошибка получения хостов:", err)
-		return
-	}
-
-	groups, err := zbxClient.GetGroups(context.Background())
-	if err != nil {
-		fmt.Println("Ошибка получения группы:", err)
-		return
-	}
-
-	problems, err := zbxClient.GetProblem(context.Background())
-	if err != nil {
-		fmt.Println("Ошибка получения проблем:", err)
-		return
-	}
-
-	verssion, err := zbxClient.GetZabbixVersion(context.Background())
-	if err != nil {
-		fmt.Println("Ошибка получения версии Zabbix:", err)
-		return
-	}
-	fmt.Println(verssion.Version)
-
-	for _, problem := range problems {
-		fmt.Printf("Проблема: %s, ID: %d\n", problem.Name, problem.EventID)
-	}
-
-	for _, group := range groups {
-		fmt.Printf("ID группы: %d, Имя группы: %s\n", group.GroupID, group.Name)
-	}
-
-	for _, host := range hosts {
-		fmt.Printf("ID: %s, Имя: %s\n", host.HostID, host.Name)
-	}
 	//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////zabbix
 
 	// Запускаем cron-диспетчер
@@ -297,7 +253,8 @@ func main() {
 
 	}))
 	http.HandleFunc("/api/v1/zabbix/ibp", withCORS(func(w http.ResponseWriter, r *http.Request) {
-		handlers.RespZabbixProblemUPSHandler(ZabbixClients, w, r)
+
+		handlers.RespZabbixProblemUPSHandler(ZabbixClients, log, w, r)
 	}))
 
 	// Запуск HTTP-сервера

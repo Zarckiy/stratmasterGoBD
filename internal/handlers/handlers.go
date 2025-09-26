@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -354,7 +355,18 @@ func RespConfigHandler(cfg *config.Config, w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func RespZabbixProblemUPSHandler(zabbixClients map[string]zabbix.ZabbixClient, w http.ResponseWriter, r *http.Request) {
-	// TODO получить проблемы по ИБП для каждого объекта
-	//
+func RespZabbixProblemUPSHandler(zabbixClients map[string]zabbix.ZabbixClient, log *slog.Logger, w http.ResponseWriter, r *http.Request) {
+
+	zabbixIbpProblems, err := zabbix.GetAllProblemsZabbixIBP(context.Background(), zabbixClients, log)
+	if err != nil {
+		log.Error("при получении данных по ибп в хендлере", slog.String("", err.Error()))
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(zabbixIbpProblems); err != nil {
+		http.Error(w, "Ошибка при отправке ответа: "+err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func RespzabbixCountProblemUPSHandleer() {
+
 }

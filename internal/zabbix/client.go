@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"stratmastergodb/internal/common"
+	"stratmastergodb/internal/logger"
 	"strconv"
 )
 
@@ -186,16 +188,17 @@ func (z *ZabbixClient) GetGroups(ctx context.Context) ([]*Group, error) {
 // GetProblem метод для получения проблем из Zabbix
 // TODO подготовить конфиг и переписать под использование переменных для фильтра по группам
 // ID группы необходимо получить из метода GetGroups
-func (z *ZabbixClient) GetProblem(ctx context.Context) ([]*Event, error) {
+func (z *ZabbixClient) GetProblem(ctx context.Context, upsGroup int) ([]*Event, error) {
+
+	log := logger.GetLogger()
 
 	request := Request{
 		JsonRPC: "2.0",
 		Method:  "problem.get",
 		Params: map[string]interface{}{
-			"output": "extend",
-
-			"groupids":   "26",
-			"triggerids": []string{"24361"},
+			"output":     "extend",
+			"groupids":   upsGroup,
+			"severities": []int{4, 5},
 		},
 		ID:   2,
 		Auth: z.token,
@@ -203,7 +206,8 @@ func (z *ZabbixClient) GetProblem(ctx context.Context) ([]*Event, error) {
 
 	response, err := z.sendRequest(request)
 	if err != nil {
-		return nil, err
+
+		log.Error("Error", slog.String("при запросе", err.Error()))
 	}
 
 	if response.Error != nil {
@@ -219,9 +223,26 @@ func (z *ZabbixClient) GetProblem(ctx context.Context) ([]*Event, error) {
 		if err != nil {
 			return nil, err
 		}
+		shortName, err := common.SetNameUps(problemMap["name"].(string))
+		if err != nil {
+			log.Error("Error", slog.String("При преоброзовании имени коммутатора", err.Error()))
+			shortName = problemMap["name"].(string)
+		}
+		//TODO заполнить остальные поля структуры Event дополнить саму структуру
 		problem := &Event{
-			EventID: eventId,
-			Name:    problemMap["name"].(string),
+			EventID:       eventId,
+			Name:          problemMap["name"].(string),
+			Source:        problemMap["source"].(string),
+			Object:        problemMap["object"].(string),
+			ObjectID:      problemMap["objectid"].(string),
+			NS:            problemMap["ns"].(string),
+			Clock:         problemMap["clock"].(string),
+			REventID:      problemMap["r_eventid"].(string),
+			RClock:        problemMap["r_clock"].(string),
+			RNS:           problemMap["r_ns"].(string),
+			CorrelationID: problemMap["correlationid"].(string),
+			UserID:        problemMap["userid"].(string),
+			ShortName:     shortName,
 		}
 		problems[i] = problem
 	}

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"stratmastergodb/internal/config"
 	"strconv"
+	"strings"
 )
 
 // generateURL генерирует URL для запроса в зависимости от флага.
@@ -213,4 +214,33 @@ func (v *Version) LessThan(other *Version) bool {
 // 	}
 // }
 
-//TODO функция для присвоения имени коммутатору по его IP
+// TODO функция для присвоения имени коммутатору по его IP
+// SetNameUps получает имя из Zabbix с IP адресом коммутатора возвращает например К28 необходимо поставить К и последнюю цифру из адреса
+func SetNameUps(zabbixName string) (string, error) {
+
+	// Регулярное выражение для поиска IPv4-адреса
+	re := regexp.MustCompile(`(\d+\.\d+\.\d+\.\d+)`)
+	match := re.FindStringSubmatch(zabbixName)
+
+	if len(match) > 0 {
+		// Берём найденный IP-адрес
+		ip := match[0]
+		// Разделяем IP-адрес на октеты
+		octets := strings.Split(ip, ".")
+		// Возвращаем формат KXX
+		return fmt.Sprintf("K%s", octets[len(octets)-1]), nil
+	}
+	// ModbusUPS-450.1_MOXA1
+	re = regexp.MustCompile(`(\d+\.\d)`)
+	match = re.FindStringSubmatch(zabbixName)
+
+	if len(match) > 0 {
+		val := match[0]
+		// Возвращаем формат KXX
+		return fmt.Sprintf("K%s", val), nil
+	}
+
+	// fmt.Println(match)
+
+	return "", fmt.Errorf("присвоение имени коммутатора не выполнено %s", zabbixName)
+}
